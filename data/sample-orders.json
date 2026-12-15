@@ -1,0 +1,148 @@
+[
+  {
+    "id": 101,
+    "nomor_invoice": "INV-20261215-001",
+    "pelanggan": {
+      "id": 11,
+      "nama": "Budi Santoso",
+      "no_whatsapp": "6281298765432",
+      "alamat": ""
+    },
+    "tipe_pesanan": "preorder",
+    "status_pesanan": "diproses",
+    "metode_pembayaran": "qris",
+    "waktu_ambil": "2026-12-15 15:00",
+    "total_item": 3,
+    "total_harga": 147000,
+    "nominal_bayar": 147000,
+    "kembalian": 0,
+    "created_at": "2026-12-15 08:15:00",
+    "items": [
+      {
+        "produk_roti_id": 1,
+        "nama_produk": "Roti Sourdough Klasik",
+        "jumlah": 1,
+        "harga_satuan": 38000,
+        "subtotal": 38000
+      },
+      {
+        "produk_roti_id": 2,
+        "nama_produk": "Brownies Cokelat Fudge",
+        "jumlah": 1,
+        "harga_satuan": 85000,
+        "subtotal": 85000
+      },
+      {
+        "produk_roti_id": 3,
+        "nama_produk": "Muffin Bluberi Segar",
+        "jumlah": 1,
+        "harga_satuan": 24000,
+        "subtotal": 24000
+      }
+    ],
+    "whatsapp_logs": [
+      {
+        "jenis_pesan": "struk_pembelian",
+        "tujuan_nomor": "6281298765432",
+        "status_kirim": "terkirim",
+        "jumlah_percobaan": 1,
+        "sent_at": "2026-12-15 08:15:04"
+      }
+    ]
+  },
+  {
+    "id": 102,
+    "nomor_invoice": "INV-20261215-002",
+    "pelanggan": {
+      "id": 12,
+      "nama": "Siti Aminah",
+      "no_whatsapp": "6285712348901",
+      "alamat": ""
+    },
+    "tipe_pesanan": "preorder",
+    "status_pesanan": "siap_diambil",
+    "metode_pembayaran": "tunai",
+    "waktu_ambil": "2026-12-15 11:30",
+    "total_item": 3,
+    "total_harga": 116000,
+    "nominal_bayar": 150000,
+    "kembalian": 34000,
+    "created_at": "2026-12-15 07:40:00",
+    "items": [
+      {
+        "produk_roti_id": 4,
+        "nama_produk": "Croissant Almond Renyah",
+        "jumlah": 2,
+        "harga_satuan": 32000,
+        "subtotal": 64000
+      },
+      {
+        "produk_roti_id": 7,
+        "nama_produk": "Roti Sobek Cokelat Keju",
+        "jumlah": 1,
+        "harga_satuan": 36000,
+        "subtotal": 36000
+      }
+    ],
+    "whatsapp_logs": [
+      {
+        "jenis_pesan": "struk_pembelian",
+        "tujuan_nomor": "6285712348901",
+        "status_kirim": "terkirim",
+        "jumlah_percobaan": 1,
+        "sent_at": "2026-12-15 07:40:05"
+      },
+      {
+        "jenis_pesan": "notif_siap_ambil",
+        "tujuan_nomor": "6285712348901",
+        "status_kirim": "terkirim",
+        "jumlah_percobaan": 1,
+        "sent_at": "2026-12-15 10:55:12"
+      }
+    ]
+  },
+  {
+    "id": 103,
+    "nomor_invoice": "INV-20261215-003",
+    "pelanggan": {
+      "id": 13,
+      "nama": "Andi Prasetyo",
+      "no_whatsapp": "6281345678910",
+      "alamat": "Jl. Melati Indah No. 24, Kec. Coblong, Kota Bandung"
+    },
+    "tipe_pesanan": "kurir",
+    "status_pesanan": "selesai",
+    "metode_pembayaran": "transfer",
+    "waktu_ambil": null,
+    "total_item": 2,
+    "total_harga": 87000,
+    "nominal_bayar": 87000,
+    "kembalian": 0,
+    "created_at": "2026-12-15 07:10:00",
+    "items": [
+      {
+        "produk_roti_id": 5,
+        "nama_produk": "Cookies Kayu Manis",
+        "jumlah": 1,
+        "harga_satuan": 45000,
+        "subtotal": 45000
+      },
+      {
+        "produk_roti_id": 6,
+        "nama_produk": "Tart Buah Segar",
+        "jumlah": 1,
+        "harga_satuan": 42000,
+        "subtotal": 42000
+      }
+    ],
+    "whatsapp_logs": [
+      {
+        "jenis_pesan": "struk_pembelian",
+        "tujuan_nomor": "6281345678910",
+        "status_kirim": "terkirim",
+        "jumlah_percobaan": 1,
+        "sent_at": "2026-12-15 07:10:06"
+      }
+    ]
+  }
+]

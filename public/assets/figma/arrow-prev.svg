@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Button/Catalogue arrow">
+<rect x="0.5" y="0.5" width="43" height="43" rx="21.5" fill="white"/>
+<rect x="0.5" y="0.5" width="43" height="43" rx="21.5" stroke="#A3A3A3"/>
+<mask id="stroke0_0_85" fill="white">
+<path d="M25 16L19 22L25 28"/>
+</mask>
+<path id="Icon/Chevron left" d="M25 16L19 22L25 28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#545454" mask="url(#stroke0_0_85)"/>
+</g>
+</svg>
