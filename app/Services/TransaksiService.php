@@ -1,0 +1,316 @@
+<?php
+
+namespace App\Services;
+
+use App\Jobs\SendWhatsAppJob;
+use App\Models\DetailTransaksi;
+use App\Models\Pelanggan;
+use App\Models\ProdukRoti;
+use App\Models\Transaksi;
+use App\Models\WhatsappLog;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class TransaksiService
+{
+    /**
+     * Buat transaksi baru secara atomik dengan row-level lock stok & antrean struk WA.
+     *
+     * @param  array{
+     *     user_id: int|null,
+     *     nama: string|null,
+     *     no_whatsapp: string|null,
+     *     alamat: string|null,
+     *     tipe_pesanan: string,
+     *     status_pesanan?: string,
+     *     metode_pembayaran: string,
+     *     waktu_ambil: string|null,
+     *     nominal_bayar: float|int|null,
+     *     items: array<int, array{produk_roti_id: int|string, jumlah: int|string}>
+     * }  $input
+     * @return array{transaksi: Transaksi, stocks: array<int, array{id: int, stok_harian: int, is_tersedia: bool}>}
+     */
+    public function createTransaction(array $input): array
+    {
+        $requestedItems = collect($input['items'])
+            ->mapWithKeys(fn (array $item) => [(int) $item['produk_roti_id'] => (int) $item['jumlah']])
+            ->sortKeys();
+
+        return DB::transaction(function () use ($input, $requestedItems) {
+            $products = ProdukRoti::query()
+                ->whereIn('id', $requestedItems->keys()->all())
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $totalItem = 0;
+            $totalHarga = 0.0;
+            $lineItems = [];
+
+            foreach ($requestedItems as $produkId => $qty) {
+                $produk = $products->get($produkId);
+
+                if (! $produk || ! $produk->is_tersedia || $produk->stok_harian < $qty) {
+                    $sisa = $produk ? max(0, (int) $produk->stok_harian) : 0;
+                    $nama = $produk ? $produk->nama_produk : 'Produk';
+
+                    throw ValidationException::withMessages([
+                        'items' => "Rollback Transaksi: Stok \"{$nama}\" tidak mencukupi (tersisa {$sisa}). Kurangi jumlah atau hapus item.",
+                    ]);
+                }
+
+                $hargaSatuan = (float) $produk->harga_jual;
+                $subtotal = $hargaSatuan * $qty;
+
+                $totalItem += $qty;
+                $totalHarga += $subtotal;
+
+                $lineItems[] = [
+                    'produk' => $produk,
+                    'jumlah' => $qty,
+                    'harga_satuan' => $hargaSatuan,
+                    'subtotal' => $subtotal,
+                ];
+            }
+
+            $metode = $input['metode_pembayaran'];
+            if ($metode === 'tunai') {
+                $nominalBayar = (float) ($input['nominal_bayar'] ?? 0);
+                if ($nominalBayar < $totalHarga) {
+                    throw ValidationException::withMessages([
+                        'nominal_bayar' => 'Nominal bayar tunai minimal Rp '.number_format($totalHarga, 0, ',', '.').'.',
+                    ]);
+                }
+                $kembalian = $nominalBayar - $totalHarga;
+            } else {
+                $nominalBayar = $totalHarga;
+                $kembalian = 0.0;
+            }
+
+            $pelanggan = $this->resolveCustomer(
+                $input['nama'] ?? null,
+                $input['no_whatsapp'] ?? null,
+                $input['tipe_pesanan'],
+                $input['alamat'] ?? null
+            );
+
+            $invoiceNo = $this->generateUniqueInvoiceNumber();
+            $waktuAmbil = $input['tipe_pesanan'] === 'preorder' && ! empty($input['waktu_ambil'])
+                ? Carbon::parse($input['waktu_ambil'])
+                : null;
+            $alamatPengiriman = $input['tipe_pesanan'] === 'kurir' && ! empty($input['alamat'])
+                ? trim((string) $input['alamat'])
+                : null;
+
+            $transaksi = Transaksi::create([
+                'nomor_invoice' => $invoiceNo,
+                'user_id' => $input['user_id'] ?? null,
+                'pelanggan_id' => $pelanggan?->id,
+                'tipe_pesanan' => $input['tipe_pesanan'],
+                'status_pesanan' => $input['status_pesanan'] ?? 'diproses',
+                'metode_pembayaran' => $metode,
+                'waktu_ambil' => $waktuAmbil,
+                'alamat_pengiriman' => $alamatPengiriman,
+                'total_item' => $totalItem,
+                'total_harga' => $totalHarga,
+                'nominal_bayar' => $nominalBayar,
+                'kembalian' => $kembalian,
+            ]);
+
+            foreach ($lineItems as $line) {
+                DetailTransaksi::create([
+                    'transaksi_id' => $transaksi->id,
+                    'produk_roti_id' => $line['produk']->id,
+                    'jumlah' => $line['jumlah'],
+                    'harga_satuan' => $line['harga_satuan'],
+                    'subtotal' => $line['subtotal'],
+                ]);
+
+                $line['produk']->decrement('stok_harian', $line['jumlah']);
+            }
+
+            if ($pelanggan && $pelanggan->no_whatsapp !== '') {
+                $pesanStruk = $this->buildReceiptMessage($transaksi, $pelanggan->nama, $lineItems);
+                $this->queueWhatsAppMessage($transaksi->id, $pelanggan->no_whatsapp, 'struk_pembelian', $pesanStruk);
+            }
+
+            $transaksi->load(['pelanggan', 'detailTransaksis.produkRoti', 'whatsappLogs']);
+
+            $updatedStocks = ProdukRoti::query()
+                ->whereIn('id', $requestedItems->keys()->all())
+                ->get(['id', 'stok_harian', 'is_tersedia'])
+                ->map(fn (ProdukRoti $p) => [
+                    'id' => $p->id,
+                    'stok_harian' => (int) $p->stok_harian,
+                    'is_tersedia' => (bool) $p->is_tersedia,
+                ])
+                ->values()
+                ->all();
+
+            return [
+                'transaksi' => $transaksi,
+                'stocks' => $updatedStocks,
+            ];
+        });
+    }
+
+    /**
+     * Ubah status pesanan secara atomik (dengan notif WA siap ambil atau pemulihan stok saat batal).
+     */
+    public function updateStatus(Transaksi $transaksi, string $nextStatus): Transaksi
+    {
+        $allowedTransitions = [
+            'diproses' => ['siap_diambil', 'selesai', 'batal'],
+            'siap_diambil' => ['selesai', 'batal'],
+            'selesai' => [],
+            'batal' => [],
+        ];
+
+        return DB::transaction(function () use ($transaksi, $nextStatus, $allowedTransitions) {
+            /** @var Transaksi $locked */
+            $locked = Transaksi::query()
+                ->with(['pelanggan', 'detailTransaksis'])
+                ->lockForUpdate()
+                ->findOrFail($transaksi->id);
+
+            $current = $locked->status_pesanan;
+            $allowed = $allowedTransitions[$current] ?? [];
+
+            if (! in_array($nextStatus, $allowed, true)) {
+                throw ValidationException::withMessages([
+                    'status_pesanan' => "Status pesanan \"{$current}\" tidak dapat diubah menjadi \"{$nextStatus}\".",
+                ]);
+            }
+
+            if ($nextStatus === 'batal') {
+                $productIds = $locked->detailTransaksis
+                    ->pluck('produk_roti_id')
+                    ->unique()
+                    ->sort()
+                    ->values()
+                    ->all();
+
+                $products = ProdukRoti::withTrashed()
+                    ->whereIn('id', $productIds)
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($locked->detailTransaksis as $detail) {
+                    $produk = $products->get($detail->produk_roti_id);
+                    if ($produk) {
+                        $produk->increment('stok_harian', $detail->jumlah);
+                    }
+                }
+            }
+
+            $locked->status_pesanan = $nextStatus;
+            $locked->save();
+
+            if ($nextStatus === 'siap_diambil' && $locked->pelanggan && $locked->pelanggan->no_whatsapp !== '') {
+                $pesan = "Halo {$locked->pelanggan->nama}, pesanan Anda ({$locked->nomor_invoice}) di Toko Roti Makmur Sejahtera Abadi sudah SIAP DIAMBIL. Terima kasih!";
+                $this->queueWhatsAppMessage($locked->id, $locked->pelanggan->no_whatsapp, 'notif_siap_ambil', $pesan);
+            }
+
+            return $locked->fresh(['pelanggan', 'user', 'detailTransaksis.produkRoti', 'whatsappLogs']);
+        });
+    }
+
+    private function resolveCustomer(?string $nama, ?string $noWhatsapp, string $tipePesanan, ?string $alamat): ?Pelanggan
+    {
+        $normalizedWa = $noWhatsapp ? WhatsAppService::normalizePhone($noWhatsapp) : '';
+        $cleanName = $nama ? trim($nama) : '';
+
+        if ($normalizedWa === '' && $cleanName === '') {
+            return null;
+        }
+
+        if ($normalizedWa !== '') {
+            $pelanggan = Pelanggan::query()->firstOrNew(['no_whatsapp' => $normalizedWa]);
+            $pelanggan->nama = $cleanName !== '' ? $cleanName : ($pelanggan->nama ?: 'Pelanggan');
+            if ($tipePesanan === 'kurir' && $alamat) {
+                $pelanggan->alamat = trim($alamat);
+            }
+            $pelanggan->save();
+
+            return $pelanggan;
+        }
+
+        return Pelanggan::create([
+            'nama' => $cleanName,
+            'no_whatsapp' => '',
+            'alamat' => $tipePesanan === 'kurir' && $alamat ? trim($alamat) : null,
+        ]);
+    }
+
+    private function queueWhatsAppMessage(int $transaksiId, string $tujuanNomor, string $jenisPesan, string $isiPesan): void
+    {
+        $waLog = WhatsappLog::create([
+            'transaksi_id' => $transaksiId,
+            'tujuan_nomor' => $tujuanNomor,
+            'jenis_pesan' => $jenisPesan,
+            'isi_pesan' => $isiPesan,
+            'status_kirim' => 'antrean',
+            'jumlah_percobaan' => 0,
+        ]);
+
+        SendWhatsAppJob::dispatch(
+            $transaksiId,
+            $tujuanNomor,
+            $jenisPesan,
+            $isiPesan,
+            $waLog->id
+        )->afterCommit();
+    }
+
+    private function generateUniqueInvoiceNumber(): string
+    {
+        $prefix = 'INV-'.now()->format('Ymd').'-';
+        $latest = Transaksi::query()
+            ->where('nomor_invoice', 'like', $prefix.'%')
+            ->orderByDesc('nomor_invoice')
+            ->value('nomor_invoice');
+
+        $nextSeq = 1;
+        if (is_string($latest) && preg_match('/-(\d+)$/', $latest, $matches)) {
+            $nextSeq = ((int) $matches[1]) + 1;
+        }
+
+        do {
+            $candidate = $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+            $nextSeq++;
+        } while (Transaksi::query()->where('nomor_invoice', $candidate)->exists());
+
+        return $candidate;
+    }
+
+    /**
+     * @param  array<int, array{produk: ProdukRoti, jumlah: int, harga_satuan: float, subtotal: float}>  $lineItems
+     */
+    private function buildReceiptMessage(Transaksi $transaksi, string $namaPelanggan, array $lineItems): string
+    {
+        $lines = [
+            'STRUK PESANAN TOKO ROTI MAKMUR SEJAHTERA ABADI',
+            "Invoice: {$transaksi->nomor_invoice}",
+            "Pelanggan: {$namaPelanggan}",
+            'Pesanan:',
+        ];
+
+        foreach ($lineItems as $line) {
+            $subtotalFmt = number_format($line['subtotal'], 0, ',', '.');
+            $lines[] = "- {$line['produk']->nama_produk} x{$line['jumlah']} (Rp {$subtotalFmt})";
+        }
+
+        $totalFmt = number_format((float) $transaksi->total_harga, 0, ',', '.');
+        $lines[] = "Total: Rp {$totalFmt} (".strtoupper($transaksi->metode_pembayaran).')';
+
+        if ($transaksi->tipe_pesanan === 'preorder' && $transaksi->waktu_ambil) {
+            $lines[] = 'Ambil di Toko: '.$transaksi->waktu_ambil->format('d/m/Y H:i');
+        } elseif ($transaksi->alamat_pengiriman) {
+            $lines[] = 'Alamat Kurir: '.$transaksi->alamat_pengiriman;
+        }
+
+        return implode("\n", $lines);
+    }
+}

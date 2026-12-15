@@ -53,7 +53,10 @@
                         {{ $stats['total_produk'] }} <span class="text-sm font-normal text-gray-500">Produk / {{ $stats['total_kategori'] }} Kategori</span>
                     </p>
                     <p class="mt-1 text-xs {{ $stats['wa_gagal'] > 0 ? 'text-red-600 font-semibold' : 'text-emerald-600' }}">
-                        {{ $stats['wa_gagal'] }} log WhatsApp gagal &bull; {{ $stats['total_user_aktif'] }} user aktif
+                        <a href="{{ route('operasional.whatsapp-logs.index', ['status' => $stats['wa_gagal'] > 0 ? 'gagal' : null]) }}" class="hover:underline">
+                            {{ $stats['wa_gagal'] }} log WhatsApp gagal
+                        </a>
+                        &bull; {{ $stats['total_user_aktif'] }} user aktif
                     </p>
                 </div>
             </div>

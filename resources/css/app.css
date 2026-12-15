@@ -189,11 +189,15 @@
     transform-style: preserve-3d;
 }
 
-/* Hide native scrollbar on mobile swipe track while keeping scrollability */
+/* Hide native scrollbar while keeping scrollability */
+html,
+body,
 .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
 }
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
 .no-scrollbar::-webkit-scrollbar {
     display: none;
 }

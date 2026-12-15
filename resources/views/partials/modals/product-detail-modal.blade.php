@@ -16,7 +16,7 @@
         x-transition:leave="transition ease-in duration-150"
         x-transition:leave-start="opacity-100 scale-100"
         x-transition:leave-end="opacity-0 scale-95"
-        class="w-full max-w-[740px] max-h-[92vh] overflow-y-auto bg-white rounded-[24px] shadow-[var(--shadow-modal)] border border-black/8 p-5 sm:p-8 relative"
+        class="w-full max-w-[740px] max-h-[92vh] overflow-y-auto no-scrollbar bg-white rounded-[24px] shadow-[var(--shadow-modal)] border border-black/8 p-5 sm:p-8 relative"
     >
         <button
             type="button"

@@ -18,10 +18,38 @@
                 </div>
 
                 <!-- Navigation Links -->
-                <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                <div class="hidden space-x-6 sm:-my-px sm:ms-10 sm:flex">
                     <x-nav-link :href="$dashboardRoute" :active="$isDashboardActive">
-                        {{ $user?->role === 'admin' ? 'Dashboard Admin' : ($user?->role === 'kasir' ? 'Dashboard Kasir' : __('Dashboard')) }}
+                        {{ $user?->role === 'admin' ? 'Dashboard' : ($user?->role === 'kasir' ? 'Dashboard Kasir' : __('Dashboard')) }}
                     </x-nav-link>
+                    @if ($user?->role === 'admin')
+                        <x-nav-link :href="route('admin.kategoris.index')" :active="request()->routeIs('admin.kategoris.*')">
+                            Kategori
+                        </x-nav-link>
+                        <x-nav-link :href="route('admin.produk.index')" :active="request()->routeIs('admin.produk.*')">
+                            Produk Roti
+                        </x-nav-link>
+                        <x-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
+                            Pengguna
+                        </x-nav-link>
+                        <x-nav-link :href="route('admin.pelanggans.index')" :active="request()->routeIs('admin.pelanggans.*')">
+                            Pelanggan
+                        </x-nav-link>
+                        <x-nav-link :href="route('admin.laporan.index')" :active="request()->routeIs('admin.laporan.*')">
+                            Laporan
+                        </x-nav-link>
+                    @endif
+                    @if (in_array($user?->role, ['admin', 'kasir'], true))
+                        <x-nav-link :href="route('operasional.pos.create')" :active="request()->routeIs('operasional.pos.*')">
+                            POS Kasir
+                        </x-nav-link>
+                        <x-nav-link :href="route('operasional.transaksi.index')" :active="request()->routeIs('operasional.transaksi.*')">
+                            Transaksi
+                        </x-nav-link>
+                        <x-nav-link :href="route('operasional.whatsapp-logs.index')" :active="request()->routeIs('operasional.whatsapp-logs.*')">
+                            Log WA
+                        </x-nav-link>
+                    @endif
                     <x-nav-link :href="route('home')" :active="request()->routeIs('home')">
                         Katalog Publik
                     </x-nav-link>
@@ -96,6 +124,34 @@
             <x-responsive-nav-link :href="$dashboardRoute" :active="$isDashboardActive">
                 {{ $user?->role === 'admin' ? 'Dashboard Admin' : ($user?->role === 'kasir' ? 'Dashboard Kasir' : __('Dashboard')) }}
             </x-responsive-nav-link>
+            @if ($user?->role === 'admin')
+                <x-responsive-nav-link :href="route('admin.kategoris.index')" :active="request()->routeIs('admin.kategoris.*')">
+                    Kategori
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('admin.produk.index')" :active="request()->routeIs('admin.produk.*')">
+                    Produk Roti
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
+                    Pengguna
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('admin.pelanggans.index')" :active="request()->routeIs('admin.pelanggans.*')">
+                    Pelanggan
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('admin.laporan.index')" :active="request()->routeIs('admin.laporan.*')">
+                    Laporan
+                </x-responsive-nav-link>
+            @endif
+            @if (in_array($user?->role, ['admin', 'kasir'], true))
+                <x-responsive-nav-link :href="route('operasional.pos.create')" :active="request()->routeIs('operasional.pos.*')">
+                    POS Kasir
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('operasional.transaksi.index')" :active="request()->routeIs('operasional.transaksi.*')">
+                    Transaksi
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('operasional.whatsapp-logs.index')" :active="request()->routeIs('operasional.whatsapp-logs.*')">
+                    Log WA
+                </x-responsive-nav-link>
+            @endif
             <x-responsive-nav-link :href="route('home')" :active="request()->routeIs('home')">
                 Katalog Publik
             </x-responsive-nav-link>

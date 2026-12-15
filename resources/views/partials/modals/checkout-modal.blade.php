@@ -16,7 +16,7 @@
         x-transition:leave="transition ease-in duration-150"
         x-transition:leave-start="opacity-100 scale-100"
         x-transition:leave-end="opacity-0 scale-95"
-        class="w-full max-w-[820px] max-h-[92vh] overflow-y-auto bg-white rounded-[24px] shadow-[var(--shadow-modal)] border border-black/10"
+        class="w-full max-w-[820px] max-h-[92vh] overflow-y-auto no-scrollbar bg-white rounded-[24px] shadow-[var(--shadow-modal)] border border-black/10"
     >
         <!-- Header -->
         <div class="sticky top-0 z-10 bg-[#421b11] text-white px-6 py-4 flex items-center justify-between">
@@ -235,7 +235,7 @@
                     <div class="rounded-[20px] bg-[#f8f8f8] border border-black/8 p-5 space-y-4 sticky top-20">
                         <h4 class="type-card-heading text-black">Ringkasan Pesanan</h4>
 
-                        <div class="max-h-[220px] overflow-y-auto divide-y divide-black/10 pr-1">
+                        <div class="max-h-[220px] overflow-y-auto no-scrollbar divide-y divide-black/10 pr-1">
                             <template x-for="item in cartDetailedItems" :key="'sum-' + item.id">
                                 <div class="py-2.5 flex items-center justify-between gap-2 text-[14px]">
                                     <div class="min-w-0">

@@ -9,9 +9,14 @@
                     Pantau antrean pesanan masuk, kesiapan pengambilan, dan sisa stok harian roti.
                 </p>
             </div>
-            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#f85322] text-white">
-                Role: Kasir
-            </span>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('operasional.pos.create') }}" class="inline-flex items-center px-4 py-2 rounded-lg bg-[#f85322] hover:bg-[#e14416] text-white text-sm font-semibold transition-colors">
+                    + Buka POS Kasir
+                </a>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#421b11] text-[#fff47b]">
+                    Role: Kasir
+                </span>
+            </div>
         </div>
     </x-slot>
 
@@ -58,7 +63,7 @@
                             <div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-gray-50">
                                 <div class="space-y-1">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="font-semibold text-gray-900">{{ $trx->nomor_invoice }}</span>
+                                        <a href="{{ route('operasional.transaksi.show', $trx) }}" class="font-semibold text-gray-900 hover:text-[#f85322]">{{ $trx->nomor_invoice }}</a>
                                         <x-order-status-badge :status="$trx->status_pesanan" />
                                         <span class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700 capitalize">
                                             {{ $trx->tipe_pesanan }}

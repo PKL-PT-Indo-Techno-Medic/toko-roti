@@ -39,7 +39,7 @@
         </div>
 
         <!-- Cart Body -->
-        <div class="flex-1 overflow-y-auto p-6">
+        <div class="flex-1 overflow-y-auto no-scrollbar p-6">
             <!-- Empty State -->
             <div x-show="cartDetailedItems.length === 0" class="h-full flex flex-col items-center justify-center text-center py-12">
                 <div class="size-20 rounded-full bg-[#f8f8f8] flex items-center justify-center mb-4">
