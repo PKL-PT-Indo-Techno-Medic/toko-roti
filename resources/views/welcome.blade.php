@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.landing')
 
 @section('title', 'Toko Roti Makmur Sejahtera Abadi — Roti & Pastry Panggang Segar')
 

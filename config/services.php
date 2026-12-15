@@ -13,6 +13,14 @@ return [
     | a conventional file to locate the various service credentials.
     |
     */
+    'whatsapp' => [
+    'mock' => env('WHATSAPP_MOCK', true),
+    'api_url' => env('WHATSAPP_API_URL', 'https://graph.facebook.com/v21.0'),
+    'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+    'token' => env('WHATSAPP_ACCESS_TOKEN'),
+    'verify_token' => env('WHATSAPP_VERIFY_TOKEN', 'rahasia_webhook_toko_roti'),
+    'owner_number' => env('WHATSAPP_OWNER_NUMBER', '6281234567890'),
+    ],
 
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),

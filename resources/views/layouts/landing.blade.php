@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Toko Roti Makmur Sejahtera Abadi — Katalog roti artisan, brownies, muffin, cookies, dan pastry panggang segar setiap hari dengan pemesanan mandiri cepat.">
+    <title>@yield('title', 'Toko Roti Makmur Sejahtera Abadi — Roti & Pastry Panggang Segar')</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="bg-white text-black antialiased selection:bg-[#f85322] selection:text-white">
+    <a href="#konten-utama" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-full focus:bg-[#fafa96] focus:text-black focus:font-semibold">
+        Langsung ke konten utama
+    </a>
+
+    @yield('content')
+</body>
+</html>
