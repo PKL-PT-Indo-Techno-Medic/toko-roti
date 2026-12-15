@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Http\Middleware;
@@ -9,15 +10,23 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureUserIsActive
 {
-    public function handle(Request $request, Closure $next): Response
-    {
-        if ($request->user() && ! $request->user()->is_active) {
-            Auth::guard('web')->logout();
+    public function handle(
+        Request $request,
+        Closure $next
+    ): Response {
+        $user = $request->user();
+
+        if (!$user || !$user->is_active) {
+            Auth::logout();
+
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')
-                ->withErrors(['email' => 'Akun Anda tidak aktif. Silakan hubungi Admin.']);
+            return redirect()
+                ->route('login')
+                ->withErrors([
+                    'email' => 'Akun Anda tidak aktif. Silakan hubungi administrator.',
+                ]);
         }
 
         return $next($request);

@@ -7,6 +7,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
@@ -28,11 +29,15 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
 
         $user = $request->user();
-        if ($user->role === 'admin') {
-            return redirect()->route('admin.dashboard');
+        if ($user->role === 'admin' && Route::has('admin.dashboard')) {
+            return redirect()->intended(route('admin.dashboard', absolute: false));
         }
 
-        return redirect()->route('kasir.dashboard');
+        if ($user->role === 'kasir' && Route::has('kasir.dashboard')) {
+            return redirect()->intended(route('kasir.dashboard', absolute: false));
+        }
+
+        return redirect()->intended(route('dashboard', absolute: false));
     }
 
     /**

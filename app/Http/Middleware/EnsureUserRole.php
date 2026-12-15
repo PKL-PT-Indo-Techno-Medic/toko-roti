@@ -8,16 +8,17 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureUserRole
 {
-    /**
-     * Handle an incoming request.
-     *
-     * @param  Closure(Request): (Response)  $next
-     */
-    public function handle(Request $request, Closure $next, string ...$roles): Response
-    {
-        if (! $request->user() || ! in_array($request->user()->role,$roles, true)) {
-            abort(403, 'Anda tidak memiliki akses untuk mengakses halaman ini...');
+    public function handle(
+        Request $request,
+        Closure $next,
+        string ...$roles
+    ): Response {
+        $user = $request->user();
+
+        if (! $user || ! in_array($user->role, $roles, true)) {
+            abort(403, 'Anda tidak memiliki izin untuk mengakses halaman ini.');
         }
+
         return $next($request);
     }
 }

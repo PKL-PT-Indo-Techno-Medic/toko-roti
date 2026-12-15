@@ -84,6 +84,8 @@ export function statusMeta(status) {
 }
 
 export function registerBakeryStore(Alpine) {
+    const initialData = typeof window !== 'undefined' ? window.__BAKERY_INITIAL_DATA__ || null : null;
+
     Alpine.data('bakeryApp', () => ({
         brand: bakeryData.brand,
         hero: bakeryData.hero,
@@ -92,8 +94,13 @@ export function registerBakeryStore(Alpine) {
         testimoni: bakeryData.testimoni,
         orderCta: bakeryData.order_cta,
 
-        categories: categoriesData.filter((c) => !c.deleted_at),
+        categories: Array.isArray(initialData?.categories)
+            ? initialData.categories
+            : categoriesData.filter((c) => !c.deleted_at),
         products: [],
+        recentInvoiceCodes: Array.isArray(initialData?.recentInvoiceCodes)
+            ? initialData.recentInvoiceCodes
+            : sampleOrdersData.map((o) => o.nomor_invoice),
         orders: [],
         cart: [],
 
@@ -156,22 +163,31 @@ export function registerBakeryStore(Alpine) {
         lastFocusedElement: null,
 
         init() {
-            // Hydrate products with persisted local stock simulation
-            const savedStock = loadJson(STORAGE_KEYS.STOCK, {});
-            this.products = productsData
-                .filter((p) => !p.deleted_at)
-                .map((p) => {
-                    const asset = productAssets[String(p.id)] || {};
-                    const stok = Object.prototype.hasOwnProperty.call(savedStock, p.id)
-                        ? Number(savedStock[p.id])
-                        : Number(p.stok_harian);
-                    return {
-                        ...p,
-                        stok_harian: Math.max(0, stok),
-                        image: asset.image || '/assets/figma/product-sourdough-bread.png',
-                        alt: asset.alt || p.nama_produk,
-                    };
-                });
+            if (Array.isArray(initialData?.products)) {
+                this.products = initialData.products.map((p) => ({
+                    ...p,
+                    stok_harian: Math.max(0, Number(p.stok_harian) || 0),
+                    harga_jual: Number(p.harga_jual) || 0,
+                    image: p.image || '/assets/figma/product-sourdough-bread.png',
+                    alt: p.alt || p.nama_produk,
+                }));
+            } else {
+                const savedStock = loadJson(STORAGE_KEYS.STOCK, {});
+                this.products = productsData
+                    .filter((p) => !p.deleted_at)
+                    .map((p) => {
+                        const asset = productAssets[String(p.id)] || {};
+                        const stok = Object.prototype.hasOwnProperty.call(savedStock, p.id)
+                            ? Number(savedStock[p.id])
+                            : Number(p.stok_harian);
+                        return {
+                            ...p,
+                            stok_harian: Math.max(0, stok),
+                            image: asset.image || '/assets/figma/product-sourdough-bread.png',
+                            alt: asset.alt || p.nama_produk,
+                        };
+                    });
+            }
 
             // Hydrate cart (sanitized against current stock)
             const savedCart = loadJson(STORAGE_KEYS.CART, []);
@@ -189,12 +205,12 @@ export function registerBakeryStore(Alpine) {
                 : [];
             saveJson(STORAGE_KEYS.CART, this.cart);
 
-            // Hydrate orders (sample orders + any user-placed simulated orders)
-            const savedOrders = loadJson(STORAGE_KEYS.ORDERS, null);
-            this.orders = Array.isArray(savedOrders) && savedOrders.length > 0
-                ? savedOrders
-                : JSON.parse(JSON.stringify(sampleOrdersData));
-            saveJson(STORAGE_KEYS.ORDERS, this.orders);
+            if (!initialData) {
+                const savedOrders = loadJson(STORAGE_KEYS.ORDERS, null);
+                this.orders = Array.isArray(savedOrders) && savedOrders.length > 0
+                    ? savedOrders
+                    : JSON.parse(JSON.stringify(sampleOrdersData));
+            }
 
             this.resetDefaultPickupTime();
 
@@ -303,12 +319,7 @@ export function registerBakeryStore(Alpine) {
         },
 
         get userRecentInvoiceCodes() {
-            const defaultIds = new Set(sampleOrdersData.map((o) => o.nomor_invoice));
-            const custom = this.orders
-                .filter((o) => !defaultIds.has(o.nomor_invoice))
-                .slice(0, 2)
-                .map((o) => o.nomor_invoice);
-            return [...custom, ...sampleOrdersData.map((o) => o.nomor_invoice)];
+            return this.recentInvoiceCodes;
         },
 
         // Formatters
@@ -318,6 +329,17 @@ export function registerBakeryStore(Alpine) {
 
         statusBadge(status) {
             return statusMeta(status);
+        },
+
+        waStatusClass(status) {
+            switch (status) {
+                case 'terkirim':
+                    return 'bg-[#e7f6ef] text-[#2f8f64]';
+                case 'gagal':
+                    return 'bg-[#fdecea] text-[#c62828]';
+                default:
+                    return 'bg-[#fff4db] text-[#9a5b00]';
+            }
         },
 
         isProductAvailable(product) {
@@ -365,13 +387,32 @@ export function registerBakeryStore(Alpine) {
             this.catalogError = 'Gagal memuat katalog sementara (simulasi error lokal). Klik Coba Lagi untuk memulihkan.';
         },
 
-        retryCatalogLoad() {
+        async retryCatalogLoad() {
             this.catalogError = '';
             this.catalogLoading = true;
-            setTimeout(() => {
+            try {
+                const catalogUrl = initialData?.catalogUrl || '/pesanan/katalog';
+                const res = await fetch(catalogUrl, { headers: { Accept: 'application/json' } });
+                if (!res.ok) throw new Error('Gagal memuat katalog');
+                const data = await res.json();
+                if (Array.isArray(data.categories)) {
+                    this.categories = data.categories;
+                }
+                if (Array.isArray(data.products)) {
+                    this.products = data.products.map((p) => ({
+                        ...p,
+                        stok_harian: Math.max(0, Number(p.stok_harian) || 0),
+                        harga_jual: Number(p.harga_jual) || 0,
+                        image: p.image || '/assets/figma/product-sourdough-bread.png',
+                        alt: p.alt || p.nama_produk,
+                    }));
+                }
+            } catch {
+                this.catalogError = 'Gagal memuat katalog dari server. Silakan coba lagi.';
+            } finally {
                 this.catalogLoading = false;
                 this.$nextTick(() => refreshScrollEffects());
-            }, 250);
+            }
         },
 
         slideCatalog(direction) {
@@ -596,7 +637,7 @@ export function registerBakeryStore(Alpine) {
             return Object.keys(errors).length === 0;
         },
 
-        submitCheckout() {
+        async submitCheckout() {
             this.checkoutError = '';
             if (!this.validateCheckout()) {
                 this.checkoutError = 'Periksa kembali kolom yang bertanda merah sebelum melanjutkan.';
@@ -605,93 +646,85 @@ export function registerBakeryStore(Alpine) {
 
             this.checkoutLoading = true;
 
-            // Simulate atomic DB transaction + row-level stock lock check (REQ-3.3 & REQ-3.4)
-            setTimeout(() => {
-                const detailed = this.cartDetailedItems;
-                for (const item of detailed) {
-                    const liveProd = this.products.find((p) => p.id === item.id);
-                    if (!liveProd || !liveProd.is_tersedia || item.qty > liveProd.stok_harian) {
-                        // Rollback: nothing is mutated
-                        this.checkoutLoading = false;
-                        this.checkoutError = `Rollback Transaksi: Stok "${item.nama_produk}" tidak mencukupi (tersisa ${liveProd ? liveProd.stok_harian : 0}). Kurangi jumlah atau hapus item.`;
-                        return;
+            try {
+                const checkoutUrl = initialData?.checkoutUrl || '/pesanan/checkout';
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+                const payload = {
+                    nama: this.checkoutForm.nama.trim(),
+                    no_whatsapp: this.checkoutForm.no_whatsapp,
+                    tipe_pesanan: this.checkoutForm.tipe_pesanan,
+                    waktu_ambil: this.checkoutForm.tipe_pesanan === 'preorder' ? this.checkoutForm.waktu_ambil : null,
+                    alamat: this.checkoutForm.tipe_pesanan === 'kurir' ? this.checkoutForm.alamat.trim() : null,
+                    metode_pembayaran: this.checkoutForm.metode_pembayaran,
+                    nominal_bayar: this.checkoutForm.metode_pembayaran === 'tunai' ? this.computedNominalBayar : null,
+                    catatan: this.checkoutForm.catatan.trim(),
+                    items: this.cart.map((item) => ({
+                        produk_roti_id: item.id,
+                        jumlah: item.qty,
+                    })),
+                };
+
+                const response = await fetch(checkoutUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify(payload),
+                });
+
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                    const serverErrors = {};
+                    if (data.errors && typeof data.errors === 'object') {
+                        for (const [key, messages] of Object.entries(data.errors)) {
+                            const msg = Array.isArray(messages) ? messages[0] : String(messages);
+                            if (key.startsWith('items')) {
+                                serverErrors.cart = msg;
+                            } else {
+                                serverErrors[key] = msg;
+                            }
+                        }
+                    }
+                    this.checkoutErrors = serverErrors;
+                    this.checkoutError = serverErrors.cart || data.message || 'Gagal memproses pesanan.';
+                    await this.retryCatalogLoad();
+                    return;
+                }
+
+                if (Array.isArray(data.stocks)) {
+                    for (const s of data.stocks) {
+                        const prod = this.products.find((p) => p.id === s.id);
+                        if (prod) {
+                            prod.stok_harian = Math.max(0, Number(s.stok_harian) || 0);
+                            prod.is_tersedia = Boolean(s.is_tersedia);
+                        }
                     }
                 }
 
-                // Atomic stock deduction in local state
-                const stockSnapshot = loadJson(STORAGE_KEYS.STOCK, {});
-                for (const item of detailed) {
-                    const liveProd = this.products.find((p) => p.id === item.id);
-                    liveProd.stok_harian = Math.max(0, liveProd.stok_harian - item.qty);
-                    stockSnapshot[liveProd.id] = liveProd.stok_harian;
+                if (data.order?.nomor_invoice) {
+                    this.recentInvoiceCodes = [
+                        data.order.nomor_invoice,
+                        ...this.recentInvoiceCodes.filter((c) => c !== data.order.nomor_invoice),
+                    ].slice(0, 3);
                 }
-                saveJson(STORAGE_KEYS.STOCK, stockSnapshot);
-
-                // Create invoice & transaction record (F.21)
-                const now = new Date();
-                const pad = (n) => String(n).padStart(2, '0');
-                const dateStamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
-                const seq = String(this.orders.length + 1).padStart(3, '0');
-                const invoiceNo = `INV-${dateStamp}-${seq}`;
-                const normalizedWa = normalizeWhatsappNumber(this.checkoutForm.no_whatsapp);
-                const totalHarga = this.cartTotalPrice;
-                const nominalBayar = this.computedNominalBayar;
-                const kembalian = this.computedKembalian;
-
-                const newOrder = {
-                    id: Date.now(),
-                    nomor_invoice: invoiceNo,
-                    pelanggan: {
-                        id: Date.now() + 1,
-                        nama: this.checkoutForm.nama.trim(),
-                        no_whatsapp: normalizedWa,
-                        alamat: this.checkoutForm.tipe_pesanan === 'kurir' ? this.checkoutForm.alamat.trim() : '',
-                    },
-                    tipe_pesanan: this.checkoutForm.tipe_pesanan,
-                    status_pesanan: 'diproses',
-                    metode_pembayaran: this.checkoutForm.metode_pembayaran,
-                    waktu_ambil:
-                        this.checkoutForm.tipe_pesanan === 'preorder'
-                            ? this.checkoutForm.waktu_ambil.replace('T', ' ')
-                            : null,
-                    catatan: this.checkoutForm.catatan.trim(),
-                    total_item: this.cartTotalItems,
-                    total_harga: totalHarga,
-                    nominal_bayar: nominalBayar,
-                    kembalian: kembalian,
-                    stock_restored: false,
-                    created_at: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
-                    items: detailed.map((item) => ({
-                        produk_roti_id: item.id,
-                        nama_produk: item.nama_produk,
-                        jumlah: item.qty,
-                        harga_satuan: item.harga_jual,
-                        subtotal: item.subtotal,
-                    })),
-                    whatsapp_logs: [
-                        {
-                            jenis_pesan: 'struk_pembelian',
-                            tujuan_nomor: normalizedWa,
-                            status_kirim: 'terkirim',
-                            jumlah_percobaan: 1,
-                            sent_at: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
-                        },
-                    ],
-                };
-
-                this.orders.unshift(newOrder);
-                saveJson(STORAGE_KEYS.ORDERS, this.orders);
 
                 this.cart = [];
                 saveJson(STORAGE_KEYS.CART, this.cart);
 
-                this.checkoutLoading = false;
                 this.checkoutModalOpen = false;
-                this.activeInvoice = newOrder;
+                this.activeInvoice = data.order;
                 this.waRetryNotice = '';
                 this.invoiceModalOpen = true;
-                this.showToast(`Pesanan ${invoiceNo} berhasil dicatat!`, 'success');
-            }, 420);
+                this.showToast(data.message || `Pesanan ${data.order?.nomor_invoice || ''} berhasil dicatat!`, 'success');
+            } catch {
+                this.checkoutError = 'Koneksi ke server terganggu. Periksa jaringan Anda dan coba lagi.';
+            } finally {
+                this.checkoutLoading = false;
+            }
         },
 
         closeInvoiceModal() {
@@ -740,13 +773,13 @@ export function registerBakeryStore(Alpine) {
             this.restoreFocus();
         },
 
-        lookupOrderStatus() {
+        async lookupOrderStatus() {
             const code = this.statusSearchCode.trim().toUpperCase();
             this.statusLookupError = '';
             this.statusActionMessage = '';
 
             if (!code) {
-                this.statusLookupError = 'Masukkan nomor invoice terlebih dahulu (contoh: INV-20261215-001).';
+                this.statusLookupError = 'Masukkan nomor invoice terlebih dahulu (contoh: INV-20261215-0001).';
                 this.trackedOrder = null;
                 return;
             }
@@ -754,16 +787,27 @@ export function registerBakeryStore(Alpine) {
             this.statusLookupLoading = true;
             this.statusSearchedOnce = true;
 
-            setTimeout(() => {
-                const found = this.orders.find((o) => o.nomor_invoice.toUpperCase() === code);
-                this.statusLookupLoading = false;
-                if (!found) {
+            try {
+                const statusUrl = initialData?.statusUrl || '/pesanan/status';
+                const response = await fetch(`${statusUrl}?invoice=${encodeURIComponent(code)}`, {
+                    headers: { Accept: 'application/json' },
+                });
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok || !data.order) {
                     this.trackedOrder = null;
-                    this.statusLookupError = `Pesanan dengan nomor "${code}" tidak ditemukan. Periksa kembali nomor invoice Anda.`;
+                    this.statusLookupError =
+                        data.message || `Pesanan dengan nomor "${code}" tidak ditemukan. Periksa kembali nomor invoice Anda.`;
                     return;
                 }
-                this.trackedOrder = found;
-            }, 220);
+
+                this.trackedOrder = data.order;
+            } catch {
+                this.trackedOrder = null;
+                this.statusLookupError = 'Gagal mengambil status pesanan dari server. Silakan coba lagi.';
+            } finally {
+                this.statusLookupLoading = false;
+            }
         },
 
         simulateStatusReady(order) {

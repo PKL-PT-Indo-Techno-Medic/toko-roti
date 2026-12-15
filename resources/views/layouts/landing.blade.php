@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="Toko Roti Makmur Sejahtera Abadi — Katalog roti artisan, brownies, muffin, cookies, dan pastry panggang segar setiap hari dengan pemesanan mandiri cepat.">
     <title>@yield('title', 'Toko Roti Makmur Sejahtera Abadi — Roti & Pastry Panggang Segar')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])

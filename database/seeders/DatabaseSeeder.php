@@ -53,29 +53,115 @@ class DatabaseSeeder extends Seeder
         $katPastry = Kategori::firstOrCreate(['nama_kategori' => 'Pastry & Croissant']);
         $katKue = Kategori::firstOrCreate(['nama_kategori' => 'Kue & Tart']);
 
-        // 3. Produk Roti (8 Item)
+        // 3. Produk Roti (8 Item + deskripsi & gambar katalog)
         $produkData = [
-            [$katManis->id, 'Roti Cokelat Lumer', 12000, 25, true],
-            [$katManis->id, 'Roti Keju Susu', 13000, 20, true],
-            [$katManis->id, 'Roti Abon Sapi Pedas', 15000, 15, true],
-            [$katTawar->id, 'Roti Tawar Gandum', 22000, 12, true],
-            [$katTawar->id, 'Roti Tawar Susu Kupas', 20000, 18, true],
-            [$katPastry->id, 'Butter Croissant', 18000, 10, true],
-            [$katPastry->id, 'Danish Cokelat', 19000, 4, true],
-            [$katKue->id, 'Bolu Gulung Pandan', 45000, 6, true],
+            [
+                $katManis->id,
+                'Roti Cokelat Lumer',
+                12000,
+                25,
+                true,
+                'Roti manis lembut dengan isian cokelat lumer pilihan.',
+                'Dipanggang segar setiap pagi dengan adonan susu lembut dan isian cokelat pekat yang lumer di dalam.',
+                '/assets/products/roti-sobek-cokelat-keju.png',
+                false,
+            ],
+            [
+                $katManis->id,
+                'Roti Keju Susu',
+                13000,
+                20,
+                true,
+                'Roti susu empuk bertabur keju cheddar gurih melimpah.',
+                'Perpaduan adonan roti susu yang ringan dengan olesan krim susu manis dan parutan keju cheddar panggang.',
+                '/assets/figma/product-blueberry-muffins.png',
+                false,
+            ],
+            [
+                $katManis->id,
+                'Roti Abon Sapi Pedas',
+                15000,
+                15,
+                true,
+                'Roti gurih dengan topping mayones lembut dan abon sapi pedas.',
+                'Roti lembut bergaya bakery klasik dengan lapisan saus spesial dan taburan abon sapi pedas renyah.',
+                '/assets/figma/promo-celebration-donut.png',
+                false,
+            ],
+            [
+                $katTawar->id,
+                'Roti Tawar Gandum',
+                22000,
+                12,
+                true,
+                'Roti tawar gandum utuh berserat tinggi untuk sarapan sehat.',
+                'Dibuat dari campuran tepung gandum utuh dan ragi alami, bertekstur empuk dengan aroma gandum panggang.',
+                '/assets/figma/product-sourdough-bread.png',
+                false,
+            ],
+            [
+                $katTawar->id,
+                'Roti Tawar Susu Kupas',
+                20000,
+                18,
+                true,
+                'Roti tawar susu tanpa pinggiran, lembut dan praktis.',
+                'Roti tawar susu bertekstur halus seperti kapas tanpa kulit luar, cocok untuk roti lapis keluarga.',
+                '/assets/figma/product-sourdough-bread.png',
+                false,
+            ],
+            [
+                $katPastry->id,
+                'Butter Croissant',
+                18000,
+                10,
+                true,
+                'Pastry berlapis mentega Prancis yang renyah dan harum.',
+                'Croissant lipat klasik berbahan mentega murni dengan kerak keemasan renyah dan rongga dalam yang lembut.',
+                '/assets/products/almond-croissants.png',
+                false,
+            ],
+            [
+                $katPastry->id,
+                'Danish Cokelat',
+                19000,
+                4,
+                true,
+                'Pastry renyah berlipat isi batangan cokelat panggang.',
+                'Adonan danish renyah berlapis-lapis dengan isian cokelat hitam pilihan yang nikmat disantap hangat.',
+                '/assets/figma/product-chocolate-fudge-cake.png',
+                false,
+            ],
+            [
+                $katKue->id,
+                'Bolu Gulung Pandan',
+                45000,
+                6,
+                true,
+                'Bolu pandan wangi bertekstur lembut dengan krim keju gurih.',
+                'Dibuat dengan ekstrak daun pandan asli dan olesan buttercream keju gurih, cocok untuk hantaran.',
+                '/assets/products/bolu-gulung-pandan.png',
+                false,
+            ],
         ];
 
         $produkList = [];
-        foreach ($produkData as [$katId, $nama, $harga, $stok, $tersedia]) {
-            $produkList[] = ProdukRoti::firstOrCreate(
-                ['nama_produk' => $nama],
-                [
-                    'kategori_id' => $katId,
-                    'harga_jual' => $harga,
-                    'stok_harian' => $stok,
-                    'is_tersedia' => $tersedia,
-                ]
-            );
+        foreach ($produkData as [$katId, $nama, $harga, $stok, $tersedia, $singkat, $lengkap, $gambar, $featured]) {
+            $produk = ProdukRoti::withTrashed()->firstOrNew(['nama_produk' => $nama]);
+            if (! $produk->exists) {
+                $produk->stok_harian = $stok;
+            }
+            $produk->fill([
+                'kategori_id' => $katId,
+                'harga_jual' => $harga,
+                'is_tersedia' => $tersedia,
+                'deskripsi_singkat' => $singkat,
+                'deskripsi_lengkap' => $lengkap,
+                'gambar' => $gambar,
+                'is_featured' => $featured,
+            ]);
+            $produk->save();
+            $produkList[] = $produk;
         }
 
         // 4. Pelanggan Dummy

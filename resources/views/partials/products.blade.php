@@ -186,16 +186,13 @@
                                     class="min-h-[52px] px-[20px] rounded-[100px] type-control transition-all inline-flex items-center justify-center gap-2"
                                     :class="!isProductAvailable(product)
                                         ? 'w-[208px] bg-[#eeeeec] text-[#545454] opacity-75 cursor-not-allowed'
-                                        : (product.is_featured
-                                            ? 'w-full bg-[#f85322] text-white hover:bg-[#e14416] cursor-pointer active:scale-[0.99]'
-                                            : 'w-[208px] bg-white text-black hover:bg-[#421b11] hover:text-white cursor-pointer active:scale-[0.99]')"
+                                        : 'w-[208px] bg-white text-black hover:bg-[#421b11] hover:text-white cursor-pointer active:scale-[0.99]'"
                                 >
                                     <span x-text="isProductAvailable(product) ? '+ Keranjang' : 'Stok Habis'"></span>
                                     <span
                                         x-show="getCartQty(product.id) > 0"
                                         x-cloak
-                                        class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[12px] font-semibold"
-                                        :class="product.is_featured ? 'bg-white text-[#f85322]' : 'bg-[#f85322] text-white'"
+                                        class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[12px] font-semibold bg-[#f85322] text-white"
                                         x-text="getCartQty(product.id)"
                                     ></span>
                                 </button>

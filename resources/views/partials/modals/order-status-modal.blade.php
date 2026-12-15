@@ -29,7 +29,7 @@
 
         <div class="pr-10">
             <h3 id="status-modal-title" class="text-[24px] font-semibold tracking-[-0.5px] text-black">
-                Informasi Status Pesanan (F.22)
+                Informasi Status Pesanan
             </h3>
             <p class="mt-1 text-[14px] text-[#545454]">
                 Masukkan nomor invoice Anda untuk melihat progres pemanggangan, pengambilan, dan log notifikasi WhatsApp tanpa membuka data pelanggan lain.
@@ -55,9 +55,9 @@
             </button>
         </form>
 
-        <!-- Sample Invoice Quick-Pick Chips for Frontend Demo -->
-        <div class="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-[#545454]">
-            <span>Nomor contoh simulasi:</span>
+        <!-- Sample Invoice Quick-Pick Chips -->
+        <div x-show="userRecentInvoiceCodes.length > 0" x-cloak class="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-[#545454]">
+            <span>Contoh nomor invoice:</span>
             <template x-for="code in userRecentInvoiceCodes" :key="'sample-' + code">
                 <button
                     type="button"
@@ -82,7 +82,7 @@
             x-show="!statusSearchedOnce && !trackedOrder && !statusLookupError"
             class="mt-6 rounded-[16px] bg-[#f8f8f8] p-6 text-center text-[14px] text-[#545454]"
         >
-            Masukkan nomor invoice pada kolom di atas atau pilih salah satu nomor contoh simulasi untuk melihat status pesanan.
+            Masukkan nomor invoice pada kolom di atas untuk melihat status pesanan.
         </div>
 
         <!-- Order Result Card -->
@@ -139,7 +139,7 @@
                                         <span class="text-[#545454]" x-text="'ke +' + log.tujuan_nomor"></span>
                                     </div>
                                     <div class="flex items-center gap-2">
-                                        <span class="px-2 py-0.5 rounded-full bg-[#e7f6ef] text-[#2f8f64] font-semibold text-[12px]" x-text="log.status_kirim"></span>
+                                        <span class="px-2 py-0.5 rounded-full font-semibold text-[12px]" :class="waStatusClass(log.status_kirim)" x-text="log.status_kirim"></span>
                                         <span class="text-[12px] text-[#545454]" x-text="log.sent_at"></span>
                                     </div>
                                 </div>
@@ -148,39 +148,6 @@
                     </div>
                 </div>
 
-                <!-- Feedback after simulation action -->
-                <div
-                    x-show="statusActionMessage"
-                    x-cloak
-                    class="rounded-[12px] bg-[#e7f6ef] border border-[#9fd7bd] px-4 py-3 text-[13px] font-medium text-[#2f8f64]"
-                    x-text="statusActionMessage"
-                ></div>
-
-                <!-- Frontend Simulation Helper Controls (for testing REQ-4.3 & REQ-4.4 / BR-07 without backend) -->
-                <div class="rounded-[16px] bg-[#f8fd97]/55 border border-[#421b11]/15 p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div class="text-[13px] text-black">
-                        <strong>Simulasi Uji Tahap Frontend:</strong>
-                        <span>Uji notifikasi Siap Diambil atau pembatalan + pengembalian stok lokal.</span>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            :disabled="trackedOrder.status_pesanan !== 'diproses'"
-                            @click="simulateStatusReady(trackedOrder)"
-                            class="min-h-[40px] px-4 rounded-[100px] bg-[#2f8f64] hover:bg-[#257450] disabled:opacity-40 text-white text-[13px] font-semibold cursor-pointer disabled:cursor-not-allowed"
-                        >
-                            Simulasi Siap Diambil
-                        </button>
-                        <button
-                            type="button"
-                            :disabled="trackedOrder.status_pesanan === 'selesai' || trackedOrder.status_pesanan === 'batal'"
-                            @click="simulateCancelOrder(trackedOrder)"
-                            class="min-h-[40px] px-4 rounded-[100px] bg-[#c62828] hover:bg-[#a31f1f] disabled:opacity-40 text-white text-[13px] font-semibold cursor-pointer disabled:cursor-not-allowed"
-                        >
-                            Simulasi Batalkan &amp; Pulihkan Stok
-                        </button>
-                    </div>
-                </div>
             </div>
         </template>
     </div>

@@ -32,7 +32,7 @@
                 <div class="flex flex-wrap items-start justify-between gap-4 pr-10">
                     <div>
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e7f6ef] text-[#2f8f64] text-[13px] font-semibold">
-                            Pesanan Berhasil Dicatat (Simulasi Lokal)
+                            Pesanan Berhasil Dicatat
                         </span>
                         <h3 id="invoice-modal-title" class="mt-2 text-[24px] font-semibold tracking-[-0.5px] text-black">
                             Invoice <span class="text-[#f85322]" x-text="activeInvoice.nomor_invoice"></span>
@@ -100,29 +100,25 @@
                     </table>
                 </div>
 
-                <!-- Simulasi Log Antrean WhatsApp (REQ-4.2 & REQ-4.5) -->
+                <!-- Log Antrean WhatsApp (REQ-4.2 & REQ-4.5) -->
                 <div class="rounded-[16px] bg-[#421b11] text-[#fff3e7] p-4 space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-[13px] font-semibold text-[#fff47b]">Simulasi Notifikasi Struk WhatsApp (Queue Worker)</span>
-                        <span class="px-2.5 py-0.5 rounded-full bg-[#2f8f64] text-white text-[12px] font-semibold">terkirim</span>
+                        <span class="text-[13px] font-semibold text-[#fff47b]">Notifikasi Struk WhatsApp</span>
+                        <span
+                            class="px-2.5 py-0.5 rounded-full text-[12px] font-semibold"
+                            :class="waStatusClass(activeInvoice.whatsapp_logs?.[0]?.status_kirim || 'antrean')"
+                            x-text="activeInvoice.whatsapp_logs?.[0]?.status_kirim || 'antrean'"
+                        ></span>
                     </div>
                     <p class="text-[13px] text-[#fff3e7]/90">
                         Struk pembelian (<code class="text-[#fff47b]">struk_pembelian</code>) dijadwalkan ke nomor
                         <strong x-text="'+' + activeInvoice.pelanggan.no_whatsapp"></strong> dengan nomor invoice
                         <strong x-text="activeInvoice.nomor_invoice"></strong>.
                     </p>
-                    <p x-show="waRetryNotice" x-cloak class="text-[12px] text-[#fff47b]" x-text="waRetryNotice"></p>
                 </div>
 
                 <!-- Actions -->
                 <div class="print:hidden flex flex-wrap items-center justify-end gap-3 pt-1">
-                    <button
-                        type="button"
-                        @click="simulateWaRetry(activeInvoice)"
-                        class="min-h-[44px] px-4 rounded-[100px] border border-black/15 hover:bg-[#f8f8f8] text-[14px] font-medium cursor-pointer"
-                    >
-                        Simulasi Kirim Ulang WA
-                    </button>
                     <button
                         type="button"
                         @click="printInvoice()"

@@ -16,6 +16,7 @@ class Transaksi extends Model
         'status_pesanan',
         'metode_pembayaran',
         'waktu_ambil',
+        'alamat_pengiriman',
         'total_item',
         'total_harga',
         'nominal_bayar',

@@ -3,6 +3,9 @@
 @section('title', 'Toko Roti Makmur Sejahtera Abadi — Roti & Pastry Panggang Segar')
 
 @section('content')
+<script>
+    window.__BAKERY_INITIAL_DATA__ = @json($initialData ?? null);
+</script>
 <div x-data="bakeryApp()" class="min-h-screen flex flex-col bg-white">
     @include('partials.navbar')
 

@@ -225,7 +225,7 @@
                         </div>
 
                         <p x-show="checkoutForm.metode_pembayaran !== 'tunai'" class="mt-2 text-[12px] text-[#545454]">
-                            Pembayaran <strong class="uppercase" x-text="checkoutForm.metode_pembayaran"></strong> dicatat tepat sesuai total tagihan (kembalian Rp 0). Tahap ini adalah simulasi frontend tanpa settlement bank otomatis.
+                            Pembayaran <strong class="uppercase" x-text="checkoutForm.metode_pembayaran"></strong> dicatat tepat sesuai total tagihan (kembalian Rp 0).
                         </p>
                     </div>
                 </div>
