@@ -37,18 +37,25 @@
         class="hidden md:block pointer-events-none select-none absolute bottom-[24px] left-1/2 -translate-x-1/2 w-[344px] h-[54px] z-[4]"
         aria-hidden="true"
     >
-        <img src="/assets/figma/hero-shadow.svg" alt="" class="w-full h-full object-contain scale-125">
+        <img src="/assets/figma/hero-shadow.svg" alt="" width="344" height="54" class="w-full h-full object-contain scale-125">
     </div>
 
     <div
         data-hero-parallax="fg"
         class="hidden md:block pointer-events-none select-none absolute bottom-[-72px] lg:bottom-[-136px] left-[calc(50%-12px)] w-[320px] lg:w-[584px] h-[410px] lg:h-[749px] hero-croissant-pose z-[5]"
     >
-        <img
-            src="/assets/figma/hero-croissant.png"
-            alt="Tumpukan croissant mentega keemasan panggang segar Toko Roti Makmur Sejahtera Abadi"
-            class="w-full h-full object-contain"
-        >
+        <picture class="w-full h-full block">
+            <source srcset="/assets/figma/hero-croissant.webp" type="image/webp">
+            <img
+                src="/assets/figma/hero-croissant.png"
+                alt="Tumpukan croissant mentega keemasan panggang segar Toko Roti Makmur Sejahtera Abadi"
+                width="494"
+                height="619"
+                fetchpriority="high"
+                decoding="sync"
+                class="w-full h-full object-contain"
+            >
+        </picture>
     </div>
 
     <!-- Hero Content Foreground (1.0x) -->
@@ -76,11 +83,18 @@
 
         <!-- Mobile Croissant Showcase (keeps mobile balanced without overlapping text) -->
         <div class="md:hidden relative mx-auto my-6 w-[250px] h-[250px] flex items-center justify-center">
-            <img
-                src="/assets/figma/hero-croissant.png"
-                alt="Croissant panggang segar Toko Roti Makmur Sejahtera Abadi"
-                class="w-full h-full object-contain drop-shadow-[0_18px_28px_rgba(20,7,3,0.45)]"
-            >
+            <picture class="w-full h-full block">
+                <source srcset="/assets/figma/hero-croissant.webp" type="image/webp">
+                <img
+                    src="/assets/figma/hero-croissant.png"
+                    alt="Croissant panggang segar Toko Roti Makmur Sejahtera Abadi"
+                    width="494"
+                    height="619"
+                    fetchpriority="high"
+                    decoding="sync"
+                    class="w-full h-full object-contain drop-shadow-[0_18px_28px_rgba(20,7,3,0.45)]"
+                >
+            </picture>
         </div>
 
         <!-- Hero/Lower composition -->

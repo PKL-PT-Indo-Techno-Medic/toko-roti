@@ -168,7 +168,7 @@ export function registerBakeryStore(Alpine) {
                     return {
                         ...p,
                         stok_harian: Math.max(0, stok),
-                        image: asset.image || '/assets/figma/product-sourdough-bread.png',
+                        image: this.webpSrc(asset.image || '/assets/figma/product-sourdough-bread.webp'),
                         alt: asset.alt || p.nama_produk,
                     };
                 });
@@ -816,6 +816,11 @@ export function registerBakeryStore(Alpine) {
             if (el && typeof el.focus === 'function') {
                 this.$nextTick(() => el.focus());
             }
+        },
+
+        webpSrc(path) {
+            if (!path || typeof path !== 'string') return '';
+            return path.endsWith('.png') ? path.replace(/\.png$/i, '.webp') : path;
         },
     }));
 }

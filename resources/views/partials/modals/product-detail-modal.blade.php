@@ -42,11 +42,17 @@
                         </template>
                     </span>
 
-                    <img
-                        :src="selectedProduct.image"
-                        :alt="selectedProduct.alt"
-                        class="max-h-[220px] max-w-full object-contain mix-blend-multiply"
-                    >
+                    <picture class="contents">
+                        <source :srcset="webpSrc(selectedProduct.image)" type="image/webp">
+                        <img
+                            :src="selectedProduct.image"
+                            :alt="selectedProduct.alt"
+                            width="284"
+                            height="264"
+                            decoding="async"
+                            class="max-h-[220px] max-w-full object-contain mix-blend-multiply"
+                        >
+                    </picture>
                 </div>
 
                 <div class="flex flex-col gap-3">

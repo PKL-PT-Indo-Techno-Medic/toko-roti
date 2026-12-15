@@ -168,13 +168,18 @@
                                 :aria-label="'Lihat detail ' + product.nama_produk"
                                 class="w-[240px] md:w-[284px] h-[232px] flex items-center justify-center overflow-hidden rounded-xl group cursor-pointer"
                             >
-                                <img
-                                    :src="product.image"
-                                    :alt="product.alt"
-                                    width="284"
-                                    height="264"
-                                    class="max-h-full max-w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
-                                >
+                                <picture class="w-full h-full flex items-center justify-center">
+                                    <source :srcset="webpSrc(product.image)" type="image/webp">
+                                    <img
+                                        :src="product.image"
+                                        :alt="product.alt"
+                                        width="284"
+                                        height="264"
+                                        loading="lazy"
+                                        decoding="async"
+                                        class="max-h-full max-w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
+                                    >
+                                </picture>
                             </button>
 
                             <!-- Card Action Button (F.19 Add to Cart / REQ-3.1 Disabled when out of stock) -->

@@ -36,13 +36,18 @@
         </p>
 
         <div class="w-full max-w-[824px] h-[100px] mt-[8px] overflow-hidden">
-            <img
-                src="/assets/figma/cta-pastries.png"
-                alt="Deretan pastry gulung kismis panggangan hangat Toko Roti Makmur Sejahtera Abadi"
-                width="824"
-                height="100"
-                class="w-full h-full object-cover object-top"
-            >
+            <picture class="w-full h-full block">
+                <source srcset="/assets/figma/cta-pastries.webp" type="image/webp">
+                <img
+                    src="/assets/figma/cta-pastries.png"
+                    alt="Deretan pastry gulung kismis panggangan hangat Toko Roti Makmur Sejahtera Abadi"
+                    width="824"
+                    height="100"
+                    loading="lazy"
+                    decoding="async"
+                    class="w-full h-full object-cover object-top"
+                >
+            </picture>
         </div>
     </div>
 </section>

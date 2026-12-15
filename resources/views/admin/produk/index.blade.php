@@ -11,8 +11,8 @@
             @if($editItem) @method('PUT') @endif
 
             <div>
-                <label class="block text-sm font-medium mb-1">Kategori</label>
-                <select name="kategori_id" class="w-full border rounded-lg px-3 py-2 text-sm" required>
+                <label for="kategori_id" class="block text-sm font-medium mb-1">Kategori</label>
+                <select id="kategori_id" name="kategori_id" class="w-full border rounded-lg px-3 py-2 text-sm" required>
                     <option value="">-- Pilih Kategori --</option>
                     @foreach($kategoris as $kat)
                         <option value="{{ $kat->id }}" @selected(old('kategori_id', $editItem->kategori_id ?? '') == $kat->id)>
@@ -22,16 +22,16 @@
                 </select>
             </div>
             <div>
-                <label class="block text-sm font-medium mb-1">Nama Produk</label>
-                <input type="text" name="nama_produk" value="{{ old('nama_produk', $editItem->nama_produk ?? '') }}" class="w-full border rounded-lg px-3 py-2 text-sm" required>
+                <label for="nama_produk" class="block text-sm font-medium mb-1">Nama Produk</label>
+                <input id="nama_produk" type="text" name="nama_produk" value="{{ old('nama_produk', $editItem->nama_produk ?? '') }}" class="w-full border rounded-lg px-3 py-2 text-sm" required>
             </div>
             <div>
-                <label class="block text-sm font-medium mb-1">Harga Jual (Rp)</label>
-                <input type="number" min="0" name="harga_jual" value="{{ old('harga_jual', $editItem->harga_jual ?? 0) }}" class="w-full border rounded-lg px-3 py-2 text-sm" required>
+                <label for="harga_jual" class="block text-sm font-medium mb-1">Harga Jual (Rp)</label>
+                <input id="harga_jual" type="number" min="0" name="harga_jual" value="{{ old('harga_jual', $editItem->harga_jual ?? 0) }}" class="w-full border rounded-lg px-3 py-2 text-sm" required>
             </div>
             <div>
-                <label class="block text-sm font-medium mb-1">Stok Harian</label>
-                <input type="number" min="0" name="stok_harian" value="{{ old('stok_harian', $editItem->stok_harian ?? 0) }}" class="w-full border rounded-lg px-3 py-2 text-sm" required>
+                <label for="stok_harian" class="block text-sm font-medium mb-1">Stok Harian</label>
+                <input id="stok_harian" type="number" min="0" name="stok_harian" value="{{ old('stok_harian', $editItem->stok_harian ?? 0) }}" class="w-full border rounded-lg px-3 py-2 text-sm" required>
             </div>
             <div class="flex items-center gap-2 pt-1">
                 <input type="hidden" name="is_tersedia" value="0">

@@ -182,18 +182,23 @@ export function initScrollEffects(options = {}) {
 
     rebuildMatchMedia();
 
-    const doRefresh = () => {
-        ScrollTrigger.refresh();
+    let refreshRaf = null;
+    const scheduleRefresh = () => {
+        if (refreshRaf !== null) return;
+        refreshRaf = requestAnimationFrame(() => {
+            refreshRaf = null;
+            ScrollTrigger.refresh();
+        });
     };
 
-    // Refresh after fonts load
+    // Refresh once after fonts load
     if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(doRefresh);
+        document.fonts.ready.then(scheduleRefresh);
     }
 
-    // Refresh after all images finish loading
-    const imgs = Array.from(document.querySelectorAll('img'));
-    const pendingImgs = imgs
+    // Refresh only for eager above-the-fold images that can affect initial layout
+    const eagerImgs = Array.from(document.querySelectorAll('img:not([loading="lazy"])'));
+    const pendingImgs = eagerImgs
         .filter((img) => !img.complete)
         .map(
             (img) =>
@@ -203,26 +208,28 @@ export function initScrollEffects(options = {}) {
                 })
         );
     if (pendingImgs.length > 0) {
-        Promise.all(pendingImgs).then(doRefresh);
+        Promise.all(pendingImgs).then(scheduleRefresh);
     }
 
-    // Debounced resize observer on catalog track & document body
+    // Debounced resize observer on catalog track (skip initial synchronous firing if unchanged)
     const catalogTrack = document.querySelector('[data-catalog-track]');
+    let lastTrackWidth = catalogTrack ? catalogTrack.scrollWidth : 0;
     if (typeof ResizeObserver !== 'undefined' && catalogTrack) {
         resizeObserver = new ResizeObserver(() => {
+            const nextWidth = catalogTrack.scrollWidth;
+            if (nextWidth === lastTrackWidth) return;
+            lastTrackWidth = nextWidth;
             if (resizeTimer) clearTimeout(resizeTimer);
-            resizeTimer = setTimeout(() => {
-                ScrollTrigger.refresh();
-            }, 120);
+            resizeTimer = setTimeout(scheduleRefresh, 120);
         });
         resizeObserver.observe(catalogTrack);
     }
 
-    const onLoad = () => ScrollTrigger.refresh();
-    window.addEventListener('load', onLoad, { once: true });
-
     return () => {
-        window.removeEventListener('load', onLoad);
+        if (refreshRaf !== null) {
+            cancelAnimationFrame(refreshRaf);
+            refreshRaf = null;
+        }
         if (resizeTimer) clearTimeout(resizeTimer);
         if (resizeObserver) {
             resizeObserver.disconnect();
