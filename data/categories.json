@@ -1,0 +1,44 @@
+[
+  {
+    "id": "all",
+    "slug": "semua-menu",
+    "nama_kategori": "Semua Menu",
+    "deleted_at": null
+  },
+  {
+    "id": 1,
+    "slug": "roti",
+    "nama_kategori": "Roti",
+    "deleted_at": null
+  },
+  {
+    "id": 2,
+    "slug": "muffin",
+    "nama_kategori": "Muffin",
+    "deleted_at": null
+  },
+  {
+    "id": 3,
+    "slug": "brownies",
+    "nama_kategori": "Brownies",
+    "deleted_at": null
+  },
+  {
+    "id": 4,
+    "slug": "cookies",
+    "nama_kategori": "Cookies",
+    "deleted_at": null
+  },
+  {
+    "id": 5,
+    "slug": "dessert",
+    "nama_kategori": "Dessert",
+    "deleted_at": null
+  },
+  {
+    "id": 6,
+    "slug": "pastry",
+    "nama_kategori": "Pastry",
+    "deleted_at": null
+  }
+]

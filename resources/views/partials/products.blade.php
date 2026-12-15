@@ -1,0 +1,247 @@
+<section
+    id="katalog"
+    class="scroll-mt-[76px] bg-white pt-[48px] md:pt-[56px] pb-[56px] md:pb-[64px] relative overflow-hidden"
+>
+    <div class="max-w-[1240px] mx-auto px-5 md:px-10 xl:px-0">
+        <h2 class="type-section-heading text-black text-center">
+            Roti &amp; Kue Unggulan Kami
+        </h2>
+
+        <!-- Controls: Category Chips + Search + Prev/Next Arrows -->
+        <div class="mt-[28px] md:mt-[40px] flex flex-col lg:flex-row items-center justify-center gap-4">
+            <div
+                class="flex flex-wrap items-center justify-center gap-[10px] md:gap-[12px]"
+                role="tablist"
+                aria-label="Filter kategori roti"
+            >
+                <template x-for="cat in categories" :key="cat.id">
+                    <button
+                        type="button"
+                        role="tab"
+                        :aria-selected="(activeCategory === cat.id).toString()"
+                        @click="selectCategory(cat.id)"
+                        class="h-[46px] px-[20px] rounded-[23px] type-control transition-colors cursor-pointer whitespace-nowrap"
+                        :class="activeCategory === cat.id ? 'bg-[#421b11] text-white' : 'bg-[#f8f8f8] text-black hover:bg-[#eeeeec]'"
+                        x-text="cat.nama_kategori"
+                    ></button>
+                </template>
+            </div>
+
+            <div class="flex items-center gap-3 w-full sm:w-auto justify-center">
+                <!-- Search Input (TAMBAHAN SKPL F.17) -->
+                <div class="relative flex-1 sm:w-[210px]">
+                    <label for="catalog-search" class="sr-only">Cari produk roti atau kue</label>
+                    <input
+                        id="catalog-search"
+                        type="search"
+                        x-model="searchQuery"
+                        @input.debounce.180ms="onSearchInput()"
+                        placeholder="Cari roti atau kue..."
+                        class="w-full h-[44px] pl-9 pr-8 rounded-[23px] bg-[#f8f8f8] border border-black/10 text-[14px] text-black placeholder:text-[#545454] focus:bg-white focus:border-[#421b11] transition-colors"
+                    >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#545454" stroke-width="2" stroke-linecap="round" class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"/>
+                        <path d="m20 20-3.5-3.5"/>
+                    </svg>
+                    <button
+                        type="button"
+                        x-show="searchQuery.length > 0"
+                        x-cloak
+                        @click="searchQuery = ''; onSearchInput()"
+                        aria-label="Hapus kata kunci pencarian"
+                        class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[#545454] hover:text-black cursor-pointer"
+                    >
+                        &times;
+                    </button>
+                </div>
+
+                <!-- Pagination / Horizontal Scroll Controls -->
+                <div class="flex items-center gap-[6px] shrink-0">
+                    <button
+                        type="button"
+                        @click="slideCatalog(-1)"
+                        aria-label="Geser katalog ke produk sebelumnya"
+                        class="size-[44px] rounded-full inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+                    >
+                        <img src="/assets/figma/arrow-prev.svg" alt="" width="44" height="44" class="w-[44px] h-[44px]">
+                    </button>
+                    <button
+                        type="button"
+                        @click="slideCatalog(1)"
+                        aria-label="Geser katalog ke produk berikutnya"
+                        class="size-[44px] rounded-full inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+                    >
+                        <img src="/assets/figma/arrow-next.svg" alt="" width="44" height="44" class="w-[44px] h-[44px]">
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div x-show="catalogLoading" x-cloak class="mt-[36px] md:mt-[44px] grid grid-cols-1 md:grid-cols-3 gap-[29px]" aria-live="polite">
+            <template x-for="n in 3" :key="n">
+                <div class="animate-pulse flex flex-col gap-5">
+                    <div class="h-[412px] rounded-[20px] bg-[#f8f8f8] p-7 flex flex-col justify-between items-center">
+                        <div class="w-full flex justify-between">
+                            <div class="h-6 w-20 rounded-full bg-[#eeeeec]"></div>
+                            <div class="h-6 w-24 rounded bg-[#eeeeec]"></div>
+                        </div>
+                        <div class="w-[220px] h-[200px] rounded-2xl bg-[#eeeeec]"></div>
+                        <div class="h-[52px] w-[208px] rounded-[100px] bg-[#eeeeec]"></div>
+                    </div>
+                    <div class="h-5 w-48 mx-auto rounded bg-[#f8f8f8]"></div>
+                    <div class="h-4 w-64 mx-auto rounded bg-[#f8f8f8]"></div>
+                </div>
+            </template>
+        </div>
+
+        <!-- Error State -->
+        <div
+            x-show="!catalogLoading && catalogError"
+            x-cloak
+            role="alert"
+            class="mt-[36px] md:mt-[44px] rounded-[20px] bg-[#fdecea] border border-[#f3b6b2] p-8 text-center max-w-xl mx-auto"
+        >
+            <p class="type-card-heading text-[#c62828]">Terjadi Kendala Memuat Katalog</p>
+            <p class="mt-2 type-body-regular text-[#545454]" x-text="catalogError"></p>
+            <button
+                type="button"
+                @click="retryCatalogLoad()"
+                class="mt-5 min-h-[44px] px-6 rounded-[100px] bg-[#421b11] text-white type-control cursor-pointer hover:bg-[#482113] transition-colors"
+            >
+                Coba Lagi
+            </button>
+        </div>
+
+        <!-- Empty State -->
+        <div
+            x-show="!catalogLoading && !catalogError && filteredProducts.length === 0"
+            x-cloak
+            class="mt-[36px] md:mt-[44px] rounded-[20px] bg-[#f8f8f8] border border-black/8 p-10 text-center max-w-xl mx-auto"
+        >
+            <p class="type-card-heading text-black">Roti atau Kue Tidak Ditemukan</p>
+            <p class="mt-2 type-body-regular text-[#545454]">
+                Tidak ada produk yang cocok dengan filter kategori atau pencarian Anda saat ini.
+            </p>
+            <button
+                type="button"
+                @click="clearCatalogFilters()"
+                class="mt-5 min-h-[44px] px-6 rounded-[100px] bg-[#f85322] text-white type-control cursor-pointer hover:bg-[#e14416] transition-colors"
+            >
+                Tampilkan Semua Menu
+            </button>
+        </div>
+
+        <!-- Horizontal Scroll Track (Pinned horizontal scroll on >=768px, touch swipe on <768px) -->
+        <div
+            x-show="!catalogLoading && !catalogError && filteredProducts.length > 0"
+            data-catalog-viewport
+            class="mt-[36px] md:mt-[44px] overflow-x-auto snap-x snap-mandatory no-scrollbar md:overflow-hidden motion-reduce:overflow-x-auto pb-2 md:pb-0"
+        >
+            <div data-catalog-track class="flex flex-nowrap gap-[20px] lg:gap-[29px] items-start w-max will-change-transform">
+                <template x-for="product in filteredProducts" :key="product.id">
+                    <article
+                        class="w-[292px] sm:w-[332px] lg:w-[394px] shrink-0 snap-start flex flex-col gap-[20px]"
+                    >
+                        <div class="bg-[#f8f8f8] rounded-[20px] h-[412px] pt-[24px] pb-[24px] px-[28px] flex flex-col items-center justify-between transition-shadow duration-200 hover:shadow-[var(--shadow-card-hover)]">
+                            <!-- Top Meta Row: Daily Stock (SKPL REQ-3.1) & Price -->
+                            <div class="w-full flex items-center justify-between gap-2">
+                                <span
+                                    class="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-medium border"
+                                    :class="isProductAvailable(product) ? 'bg-white text-[#421b11] border-black/10' : 'bg-[#fdecea] text-[#c62828] border-[#f3b6b2] font-semibold'"
+                                >
+                                    <template x-if="isProductAvailable(product)">
+                                        <span>Stok: <span x-text="product.stok_harian"></span></span>
+                                    </template>
+                                    <template x-if="!isProductAvailable(product)">
+                                        <span>Habis</span>
+                                    </template>
+                                </span>
+
+                                <p class="type-card-heading text-black text-right tabular-nums" x-text="formatPrice(product.harga_jual)"></p>
+                            </div>
+
+                            <!-- Product Image (Click opens F.18 Detail Produk) -->
+                            <button
+                                type="button"
+                                @click="openProductDetail(product)"
+                                :aria-label="'Lihat detail ' + product.nama_produk"
+                                class="w-[240px] md:w-[284px] h-[232px] flex items-center justify-center overflow-hidden rounded-xl group cursor-pointer"
+                            >
+                                <img
+                                    :src="product.image"
+                                    :alt="product.alt"
+                                    width="284"
+                                    height="264"
+                                    class="max-h-full max-w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
+                                >
+                            </button>
+
+                            <!-- Card Action Button (F.19 Add to Cart / REQ-3.1 Disabled when out of stock) -->
+                            <div class="w-full flex items-center justify-center gap-2">
+                                <button
+                                    type="button"
+                                    :disabled="!isProductAvailable(product)"
+                                    @click="addToCart(product, 1)"
+                                    class="min-h-[52px] px-[20px] rounded-[100px] type-control transition-all inline-flex items-center justify-center gap-2"
+                                    :class="!isProductAvailable(product)
+                                        ? 'w-[208px] bg-[#eeeeec] text-[#545454] opacity-75 cursor-not-allowed'
+                                        : (product.is_featured
+                                            ? 'w-full bg-[#f85322] text-white hover:bg-[#e14416] cursor-pointer active:scale-[0.99]'
+                                            : 'w-[208px] bg-white text-black hover:bg-[#421b11] hover:text-white cursor-pointer active:scale-[0.99]')"
+                                >
+                                    <span x-text="isProductAvailable(product) ? '+ Keranjang' : 'Stok Habis'"></span>
+                                    <span
+                                        x-show="getCartQty(product.id) > 0"
+                                        x-cloak
+                                        class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[12px] font-semibold"
+                                        :class="product.is_featured ? 'bg-white text-[#f85322]' : 'bg-[#f85322] text-white'"
+                                        x-text="getCartQty(product.id)"
+                                    ></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Card Text Details -->
+                        <div class="text-center flex flex-col gap-[3px] px-2">
+                            <button
+                                type="button"
+                                @click="openProductDetail(product)"
+                                class="type-card-heading text-black hover:text-[#f85322] transition-colors cursor-pointer"
+                                x-text="product.nama_produk"
+                            ></button>
+                            <p class="type-body-regular text-[#545454] line-clamp-2" x-text="product.deskripsi_singkat"></p>
+                        </div>
+                    </article>
+                </template>
+            </div>
+        </div>
+
+        <!-- Catalog Footer Helper Bar -->
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#545454]">
+            <p>
+                Menampilkan <strong class="text-black" x-text="filteredProducts.length"></strong> varian panggangan.
+                <span class="hidden md:inline">Gulir halaman atau gunakan tombol panah untuk melihat semua varian.</span>
+                <span class="md:hidden">Geser kartu ke samping untuk melihat varian lainnya.</span>
+            </p>
+            <div class="flex items-center gap-3">
+                <button
+                    type="button"
+                    x-show="activeCategory !== 'all' || searchQuery.trim().length > 0"
+                    x-cloak
+                    @click="clearCatalogFilters()"
+                    class="min-h-[36px] px-3 rounded-full bg-[#f8f8f8] hover:bg-[#eeeeec] text-black font-medium cursor-pointer"
+                >
+                    Reset Filter
+                </button>
+                <button
+                    type="button"
+                    @click="openCartDrawer()"
+                    class="min-h-[36px] px-3.5 rounded-full border border-[#421b11]/25 text-[#421b11] hover:bg-[#421b11] hover:text-white font-medium transition-colors cursor-pointer"
+                >
+                    Buka Keranjang (<span x-text="cartTotalItems">0</span>)
+                </button>
+            </div>
+        </div>
+    </div>
+</section>
