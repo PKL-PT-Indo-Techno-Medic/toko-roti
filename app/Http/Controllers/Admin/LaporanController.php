@@ -2,117 +2,141 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exports\LaporanPenjualanExport;
+use App\Exports\LaporanExport;
 use App\Http\Controllers\Controller;
+use App\Jobs\SendWhatsAppJob;
+use App\Models\DetailTransaksi;
+use App\Models\ProdukRoti;
 use App\Models\Transaksi;
+use App\Models\WhatsappLog;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
-use Illuminate\View\View;
+use Illuminate\Support\Facades\Artisan;
 use Maatwebsite\Excel\Facades\Excel;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class LaporanController extends Controller
 {
-    private const VALID_STATUSES = ['diproses', 'siap_diambil', 'selesai'];
-
-    public function index(Request $request): View
+    private function buildFilteredQuery(Request $request): Builder
     {
-        $report = $this->buildReportData($request);
+        $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+        ], [
+            'end_date.after_or_equal' => 'Tanggal akhir tidak boleh lebih awal daripada tanggal awal.',
+        ]);
 
-        return view('admin.laporan.index', $report);
+        return Transaksi::with(['pelanggan', 'user'])
+            ->when($request->filled('search'), function (Builder $q) use ($request) {
+                $term = '%'.mb_strtolower(trim((string) $request->search)).'%';
+                $q->where(function (Builder $sub) use ($term) {
+                    $sub->whereRaw('LOWER(nomor_invoice) LIKE ?', [$term])
+                        ->orWhereHas('pelanggan', fn (Builder $p) => $p->whereRaw('LOWER(nama) LIKE ?', [$term]));
+                });
+            })
+            ->when($request->filled('start_date'), fn (Builder $q) => $q->whereDate('created_at', '>=', $request->start_date))
+            ->when($request->filled('end_date'), fn (Builder $q) => $q->whereDate('created_at', '<=', $request->end_date))
+            ->when($request->filled('status_pesanan'), fn (Builder $q) => $q->where('status_pesanan', $request->status_pesanan))
+            ->when($request->filled('metode_pembayaran'), fn (Builder $q) => $q->where('metode_pembayaran', $request->metode_pembayaran))
+            ->when($request->filled('tipe_pesanan'), fn (Builder $q) => $q->where('tipe_pesanan', $request->tipe_pesanan));
     }
 
-    public function exportPdf(Request $request): Response
+    public function index(Request $request)
     {
-        $report = $this->buildReportData($request);
+        $query = $this->buildFilteredQuery($request);
 
-        $filename = "laporan-penjualan-{$report['startDate']}-sd-{$report['endDate']}.pdf";
+        $jumlahTransaksi = (clone $query)->count();
+        $omzetTercatat = (clone $query)
+            ->whereIn('status_pesanan', ['diproses', 'siap_diambil', 'selesai'])
+            ->sum('total_harga');
 
-        return Pdf::loadView('admin.laporan.pdf', $report)
-            ->setPaper('a4', 'landscape')
-            ->download($filename);
+        $transaksis = $query->latest()->paginate(15)->withQueryString();
+
+        return view('admin.laporan.index', compact('transaksis', 'jumlahTransaksi', 'omzetTercatat'));
     }
 
-    public function exportExcel(Request $request): BinaryFileResponse
+    public function show(Transaksi $transaksi)
     {
-        $report = $this->buildReportData($request);
+        $transaksi->load(['pelanggan', 'user', 'detailTransaksis.produkRoti', 'whatsappLogs']);
 
-        $filename = "laporan-penjualan-{$report['startDate']}-sd-{$report['endDate']}.xlsx";
-
-        return Excel::download(
-            new LaporanPenjualanExport($report['transaksis']),
-            $filename
-        );
+        return view('admin.laporan.show', compact('transaksi'));
     }
 
-    /**
-     * Bangun data laporan penjualan terpusat (dipakai oleh halaman web, PDF, dan Excel).
-     *
-     * @return array<string, mixed>
-     */
-    private function buildReportData(Request $request): array
+    public function retryWhatsapp(WhatsappLog $log)
     {
-        $startDate = $this->normalizeDate($request->query('start_date'), now()->startOfMonth()->toDateString());
-        $endDate = $this->normalizeDate($request->query('end_date'), now()->toDateString());
-
-        if ($startDate > $endDate) {
-            [$startDate, $endDate] = [$endDate, $startDate];
+        if ($log->status_kirim !== 'gagal') {
+            return back()->with('error', 'Hanya pesan berstatus gagal yang dapat dikirim ulang.');
         }
 
-        $status = (string) $request->query('status', '');
-        $metode = (string) $request->query('metode', '');
+        $log->update(['status_kirim' => 'antrean']);
 
-        $startAt = Carbon::parse($startDate)->startOfDay();
-        $endAt = Carbon::parse($endDate)->endOfDay();
+        SendWhatsAppJob::dispatch(
+            $log->transaksi_id,
+            $log->tujuan_nomor,
+            $log->jenis_pesan,
+            $log->isi_pesan,
+            $log->id
+        );
 
-        /** @var Collection<int, Transaksi> $transaksis */
-        $transaksis = Transaksi::query()
-            ->with(['pelanggan', 'user', 'detailTransaksis.produkRoti'])
-            ->whereBetween('created_at', [$startAt, $endAt])
-            ->when(in_array($status, ['diproses', 'siap_diambil', 'selesai', 'batal'], true), fn ($q) => $q->where('status_pesanan', $status))
-            ->when(in_array($metode, ['tunai', 'qris', 'transfer'], true), fn ($q) => $q->where('metode_pembayaran', $metode))
-            ->latest('id')
+        return back()->with('success', 'Pesan WhatsApp berhasil dimasukkan kembali ke antrean.');
+    }
+
+    public function kirimRekapHarian()
+    {
+        Artisan::call('tokoroti:send-daily-recap');
+
+        return back()->with('success', 'Rekap penjualan harian berhasil dijadwalkan ke WhatsApp Owner.');
+    }
+
+    private function buildExportPayload(Request $request): ?array
+    {
+        $transaksis = $this->buildFilteredQuery($request)->latest()->get();
+
+        if ($transaksis->isEmpty()) {
+            return null;
+        }
+
+        $validIds = $transaksis
+            ->whereIn('status_pesanan', ['diproses', 'siap_diambil', 'selesai'])
+            ->pluck('id');
+
+        $omzetTercatat = $transaksis
+            ->whereIn('status_pesanan', ['diproses', 'siap_diambil', 'selesai'])
+            ->sum('total_harga');
+
+        $itemTerjual = DetailTransaksi::with('produkRoti')
+            ->whereIn('transaksi_id', $validIds)
+            ->selectRaw('produk_roti_id, SUM(jumlah) as total_qty, SUM(subtotal) as total_nilai')
+            ->groupBy('produk_roti_id')
             ->get();
 
-        $transaksiSah = $transaksis->whereIn('status_pesanan', self::VALID_STATUSES);
-        $transaksiBatal = $transaksis->where('status_pesanan', 'batal');
+        $sisaStok = ProdukRoti::orderBy('nama_produk')->get();
 
-        $summary = [
-            'total_omzet_sah' => (float) $transaksiSah->sum('total_harga'),
-            'jumlah_transaksi_sah' => $transaksiSah->count(),
-            'total_item_terjual' => (int) $transaksiSah->sum('total_item'),
-            'jumlah_batal' => $transaksiBatal->count(),
-            'nominal_batal' => (float) $transaksiBatal->sum('total_harga'),
-            'per_metode' => [
-                'tunai' => (float) $transaksiSah->where('metode_pembayaran', 'tunai')->sum('total_harga'),
-                'qris' => (float) $transaksiSah->where('metode_pembayaran', 'qris')->sum('total_harga'),
-                'transfer' => (float) $transaksiSah->where('metode_pembayaran', 'transfer')->sum('total_harga'),
-            ],
-        ];
-
-        return [
-            'transaksis' => $transaksis,
-            'summary' => $summary,
-            'startDate' => $startDate,
-            'endDate' => $endDate,
-            'status' => $status,
-            'metode' => $metode,
-        ];
+        return compact('transaksis', 'omzetTercatat', 'itemTerjual', 'sisaStok');
     }
 
-    private function normalizeDate(mixed $input, string $fallback): string
+    public function exportPdf(Request $request)
     {
-        if (! is_string($input) || trim($input) === '') {
-            return $fallback;
+        $data = $this->buildExportPayload($request);
+        if (! $data) {
+            return back()->with('error', 'Tidak ada data transaksi pada filter ini untuk diekspor.');
         }
 
-        try {
-            return Carbon::parse($input)->toDateString();
-        } catch (\Throwable) {
-            return $fallback;
+        $pdf = Pdf::loadView('admin.laporan.export', $data)->setPaper('a4', 'landscape');
+
+        return $pdf->download('laporan-penjualan-'.now()->format('Ymd-His').'.pdf');
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $data = $this->buildExportPayload($request);
+        if (! $data) {
+            return back()->with('error', 'Tidak ada data transaksi pada filter ini untuk diekspor.');
         }
+
+        return Excel::download(
+            new LaporanExport($data),
+            'laporan-penjualan-'.now()->format('Ymd-His').'.xlsx'
+        );
     }
 }

@@ -62,11 +62,17 @@
             <div x-show="cartDetailedItems.length > 0" class="space-y-4">
                 <template x-for="item in cartDetailedItems" :key="'cart-' + item.id">
                     <div class="rounded-[16px] bg-[#f8f8f8] p-4 flex items-center gap-4 border border-black/5">
-                        <img
-                            :src="item.image"
-                            :alt="item.alt"
-                            class="size-[72px] rounded-[12px] bg-white p-1.5 object-contain mix-blend-multiply shrink-0"
-                        >
+                        <picture class="size-[72px] rounded-[12px] bg-white p-1.5 shrink-0 flex items-center justify-center">
+                            <source :srcset="webpSrc(item.image)" type="image/webp">
+                            <img
+                                :src="item.image"
+                                :alt="item.alt"
+                                width="72"
+                                height="72"
+                                decoding="async"
+                                class="w-full h-full object-contain mix-blend-multiply"
+                            >
+                        </picture>
                         <div class="flex-1 min-w-0">
                             <p class="font-semibold text-[16px] text-black truncate" x-text="item.nama_produk"></p>
                             <p class="text-[14px] text-[#545454] tabular-nums" x-text="formatPrice(item.harga_jual) + ' / pcs'"></p>

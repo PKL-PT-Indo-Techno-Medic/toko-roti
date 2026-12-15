@@ -47,13 +47,18 @@
                 <div class="flex items-center gap-[12px]">
                     <div class="size-[40px] rounded-[20px] overflow-hidden shrink-0 bg-[#421b11] flex items-center justify-center text-[#fff3e7] font-semibold text-[14px]">
                         <template x-if="currentTestimonial.avatar">
-                            <img
-                                :src="currentTestimonial.avatar"
-                                :alt="'Foto profil ' + currentTestimonial.nama"
-                                width="40"
-                                height="40"
-                                class="w-full h-full object-cover"
-                            >
+                            <picture class="w-full h-full block">
+                                <source :srcset="webpSrc(currentTestimonial.avatar)" type="image/webp">
+                                <img
+                                    :src="webpSrc(currentTestimonial.avatar)"
+                                    :alt="'Foto profil ' + currentTestimonial.nama"
+                                    width="40"
+                                    height="40"
+                                    loading="lazy"
+                                    decoding="async"
+                                    class="w-full h-full object-cover"
+                                >
+                            </picture>
                         </template>
                         <template x-if="!currentTestimonial.avatar">
                             <span x-text="currentTestimonial.inisial || 'TR'"></span>
@@ -66,15 +71,19 @@
                 </div>
 
                 <!-- Indicator Dots -->
-                <div class="flex items-center gap-1.5" aria-label="Pilih testimoni">
+                <div class="flex items-center gap-0.5" aria-label="Pilih testimoni">
                     <template x-for="(t, idx) in testimoni" :key="t.id">
                         <button
                             type="button"
                             @click="activeTestimonial = idx"
                             :aria-label="'Tampilkan testimoni ' + (idx + 1)"
-                            class="h-2.5 rounded-full transition-all cursor-pointer"
-                            :class="activeTestimonial === idx ? 'w-6 bg-[#421b11]' : 'w-2.5 bg-[#a3a3a3]/50 hover:bg-[#545454]'"
-                        ></button>
+                            class="min-w-[24px] min-h-[24px] inline-flex items-center justify-center cursor-pointer"
+                        >
+                            <span
+                                class="h-2.5 rounded-full transition-all block"
+                                :class="activeTestimonial === idx ? 'w-6 bg-[#421b11]' : 'w-2.5 bg-[#a3a3a3]/50 hover:bg-[#545454]'"
+                            ></span>
+                        </button>
                     </template>
                 </div>
             </div>

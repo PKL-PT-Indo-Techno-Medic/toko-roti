@@ -24,13 +24,18 @@
                 <!-- Visual matching each card variant in Figma -->
                 <div class="shrink-0 self-end pointer-events-none">
                     <template x-if="promo.id === 'promo-1'">
-                        <img
-                            :src="promo.image"
-                            :alt="promo.image_alt"
-                            width="118"
-                            height="138"
-                            class="w-[118px] h-[138px] object-contain -mb-2 -mr-1"
-                        >
+                        <picture>
+                            <source :srcset="webpSrc(promo.image)" type="image/webp">
+                            <img
+                                :src="webpSrc(promo.image)"
+                                :alt="promo.image_alt"
+                                width="118"
+                                height="138"
+                                loading="lazy"
+                                decoding="async"
+                                class="w-[118px] h-[138px] object-contain -mb-2 -mr-1"
+                            >
+                        </picture>
                     </template>
                     <template x-if="promo.id === 'promo-2'">
                         <img
@@ -38,17 +43,24 @@
                             :alt="promo.image_alt"
                             width="100"
                             height="100"
+                            loading="lazy"
+                            decoding="async"
                             class="w-[100px] h-[100px] object-contain self-start mb-12"
                         >
                     </template>
                     <template x-if="promo.id === 'promo-3'">
-                        <img
-                            :src="promo.image"
-                            :alt="promo.image_alt"
-                            width="122"
-                            height="122"
-                            class="w-[122px] h-[122px] object-cover rounded-[10px] -mb-1 -mr-1"
-                        >
+                        <picture>
+                            <source :srcset="webpSrc(promo.image)" type="image/webp">
+                            <img
+                                :src="webpSrc(promo.image)"
+                                :alt="promo.image_alt"
+                                width="122"
+                                height="122"
+                                loading="lazy"
+                                decoding="async"
+                                class="w-[122px] h-[122px] object-cover rounded-[10px] -mb-1 -mr-1"
+                            >
+                        </picture>
                     </template>
                 </div>
             </article>

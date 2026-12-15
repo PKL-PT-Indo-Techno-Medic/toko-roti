@@ -12,11 +12,18 @@
                         class="absolute inset-0 transition-all duration-400"
                         :class="activeChefStage === idx ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.03] pointer-events-none'"
                     >
-                        <img
-                            :src="item.foto_utama"
-                            :alt="item.foto_utama_alt"
-                            class="w-full h-[212px] lg:h-[296px] object-cover object-top bg-[#f5f6bd]"
-                        >
+                        <picture class="block w-full">
+                            <source :srcset="webpSrc(item.foto_utama)" type="image/webp">
+                            <img
+                                :src="webpSrc(item.foto_utama)"
+                                :alt="item.foto_utama_alt"
+                                width="420"
+                                height="296"
+                                loading="lazy"
+                                decoding="async"
+                                class="w-full h-[212px] lg:h-[296px] object-cover object-top bg-[#f5f6bd]"
+                            >
+                        </picture>
                         <div class="absolute inset-x-0 bottom-0 h-[128px] lg:h-[136px] bg-[#290f0a] px-[20px] lg:px-[24px] py-[14px] lg:py-[16px] flex flex-col justify-center">
                             <p class="text-[17px] lg:text-[20px] leading-[23px] lg:leading-[26px] font-semibold tracking-[-0.25px] text-[#fff3e7]">
                                 <template x-for="(line, lIdx) in item.caption_baris" :key="lIdx">
@@ -90,13 +97,18 @@
                                     <p class="text-[14px] lg:text-[16px] leading-[21px] lg:leading-[24px] tracking-[-0.2px] text-black" x-text="item.tokoh_bio"></p>
                                 </div>
                                 <div class="size-[104px] lg:size-[158px] rounded-[18px] overflow-hidden shrink-0 bg-white/60">
-                                    <img
-                                        :src="item.foto_pendamping"
-                                        :alt="item.foto_pendamping_alt"
-                                        width="158"
-                                        height="158"
-                                        class="w-full h-full object-cover"
-                                    >
+                                    <picture class="w-full h-full block">
+                                        <source :srcset="webpSrc(item.foto_pendamping)" type="image/webp">
+                                        <img
+                                            :src="webpSrc(item.foto_pendamping)"
+                                            :alt="item.foto_pendamping_alt"
+                                            width="158"
+                                            height="158"
+                                            loading="lazy"
+                                            decoding="async"
+                                            class="w-full h-full object-cover"
+                                        >
+                                    </picture>
                                 </div>
                             </div>
                         </div>
@@ -117,11 +129,18 @@
                 <template x-for="item in keunggulanTahap" :key="'stack-' + item.tahap">
                     <article class="rounded-[24px] bg-white/65 border border-[#421b11]/10 p-5 sm:p-6 flex flex-col md:flex-row gap-6 items-start">
                         <div class="w-full md:w-[260px] rounded-[18px] overflow-hidden bg-[#290f0a] shrink-0">
-                            <img
-                                :src="item.foto_utama"
-                                :alt="item.foto_utama_alt"
-                                class="w-full h-[200px] object-cover object-top"
-                            >
+                            <picture class="block w-full">
+                                <source :srcset="webpSrc(item.foto_utama)" type="image/webp">
+                                <img
+                                    :src="webpSrc(item.foto_utama)"
+                                    :alt="item.foto_utama_alt"
+                                    width="260"
+                                    height="200"
+                                    loading="lazy"
+                                    decoding="async"
+                                    class="w-full h-[200px] object-cover object-top"
+                                >
+                            </picture>
                             <div class="px-4 py-3 text-[#fff3e7]">
                                 <span class="text-[12px] font-semibold uppercase tracking-wider text-[#fff47b]" x-text="'Tahap ' + item.kode_tahap"></span>
                                 <p class="font-semibold text-[16px] leading-snug mt-0.5" x-text="item.caption_baris.join(' ')"></p>
@@ -132,11 +151,18 @@
                             <h3 class="text-[26px] sm:text-[32px] leading-tight font-semibold tracking-[-0.8px] text-black" x-text="item.judul"></h3>
                             <p class="type-body-regular text-black" x-text="item.deskripsi"></p>
                             <div class="pt-1 flex items-center gap-4">
-                                <img
-                                    :src="item.foto_pendamping"
-                                    :alt="item.foto_pendamping_alt"
-                                    class="size-[64px] rounded-[12px] object-cover shrink-0 bg-white"
-                                >
+                                <picture class="size-[64px] rounded-[12px] overflow-hidden shrink-0 bg-white block">
+                                    <source :srcset="webpSrc(item.foto_pendamping)" type="image/webp">
+                                    <img
+                                        :src="webpSrc(item.foto_pendamping)"
+                                        :alt="item.foto_pendamping_alt"
+                                        width="64"
+                                        height="64"
+                                        loading="lazy"
+                                        decoding="async"
+                                        class="w-full h-full object-cover"
+                                    >
+                                </picture>
                                 <div>
                                     <p class="font-semibold text-[16px] text-black" x-text="item.tokoh_nama"></p>
                                     <p class="text-[14px] text-[#545454]" x-text="item.tokoh_peran"></p>

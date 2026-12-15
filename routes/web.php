@@ -1,11 +1,12 @@
 <?php
 
-use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
-use App\Http\Controllers\Admin\KategoriController as AdminKategoriController;
-use App\Http\Controllers\Admin\LaporanController as AdminLaporanController;
-use App\Http\Controllers\Admin\PelangganController as AdminPelangganController;
-use App\Http\Controllers\Admin\ProdukRotiController as AdminProdukRotiController;
-use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\KasirController;
+use App\Http\Controllers\Admin\KategoriController;
+use App\Http\Controllers\Admin\LaporanController;
+use App\Http\Controllers\Admin\PelangganController;
+use App\Http\Controllers\Admin\ProdukRotiController;
+use App\Http\Controllers\Admin\StokHarianController;
 use App\Http\Controllers\Kasir\DashboardController as KasirDashboardController;
 use App\Http\Controllers\Operasional\PosController;
 use App\Http\Controllers\Operasional\TransaksiController as OperasionalTransaksiController;
@@ -20,32 +21,63 @@ Route::get('/pesanan/katalog', [PublicOrderController::class, 'catalog'])->name(
 Route::post('/pesanan/checkout', [PublicOrderController::class, 'checkout'])->name('public.checkout');
 Route::get('/pesanan/status', [PublicOrderController::class, 'status'])->name('public.order.status');
 
-Route::get('/dashboard', function (Request $request) {
-    if ($request->user()->role === 'admin') {
-        return redirect()->route('admin.dashboard');
-    }
+Route::middleware(['auth', 'active'])->group(function () {
+    Route::get('/dashboard', function (Request $request) {
+        return $request->user()?->role === 'admin'
+            ? redirect()->route('admin.dashboard')
+            : redirect()->route('kasir.dashboard');
+    })->name('dashboard');
 
-    return redirect()->route('kasir.dashboard');
-})->middleware(['auth', 'active', 'verified'])->name('dashboard');
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
 
 Route::middleware(['auth', 'active', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-        Route::resource('kategoris', AdminKategoriController::class)->except(['show']);
-        Route::resource('produk', AdminProdukRotiController::class)->except(['show']);
-        Route::resource('users', AdminUserController::class)->except(['show']);
-        Route::patch('users/{user}/toggle-active', [AdminUserController::class, 'toggleActive'])
-            ->name('users.toggle-active');
+        // F.3 Kategori
+        Route::get('/kategori', [KategoriController::class, 'index'])->name('kategori.index');
+        Route::post('/kategori', [KategoriController::class, 'store'])->name('kategori.store');
+        Route::put('/kategori/{kategori}', [KategoriController::class, 'update'])->name('kategori.update');
+        Route::delete('/kategori/{kategori}', [KategoriController::class, 'destroy'])->name('kategori.destroy');
 
-        Route::resource('pelanggans', AdminPelangganController::class)
-            ->only(['index', 'show', 'edit', 'update']);
+        // F.4 Produk Roti
+        Route::get('/produk', [ProdukRotiController::class, 'index'])->name('produk.index');
+        Route::post('/produk', [ProdukRotiController::class, 'store'])->name('produk.store');
+        Route::put('/produk/{produk}', [ProdukRotiController::class, 'update'])->name('produk.update');
+        Route::delete('/produk/{produk}', [ProdukRotiController::class, 'destroy'])->name('produk.destroy');
 
-        Route::get('/laporan', [AdminLaporanController::class, 'index'])->name('laporan.index');
-        Route::get('/laporan/export-pdf', [AdminLaporanController::class, 'exportPdf'])->name('laporan.export-pdf');
-        Route::get('/laporan/export-excel', [AdminLaporanController::class, 'exportExcel'])->name('laporan.export-excel');
+        // F.5 Stok Harian
+        Route::get('/stok', [StokHarianController::class, 'index'])->name('stok.index');
+        Route::put('/stok', [StokHarianController::class, 'update'])->name('stok.update');
+        Route::post('/stok/reset', [StokHarianController::class, 'reset'])->name('stok.reset');
+
+        // F.6 Pelanggan
+        Route::get('/pelanggan', [PelangganController::class, 'index'])->name('pelanggan.index');
+        Route::post('/pelanggan', [PelangganController::class, 'store'])->name('pelanggan.store');
+        Route::put('/pelanggan/{pelanggan}', [PelangganController::class, 'update'])->name('pelanggan.update');
+        Route::delete('/pelanggan/{pelanggan}', [PelangganController::class, 'destroy'])->name('pelanggan.destroy');
+
+        // F.7 Akun Kasir
+        Route::get('/kasir', [KasirController::class, 'index'])->name('kasir.index');
+        Route::post('/kasir', [KasirController::class, 'store'])->name('kasir.store');
+        Route::put('/kasir/{kasir}', [KasirController::class, 'update'])->name('kasir.update');
+        Route::patch('/kasir/{kasir}/toggle', [KasirController::class, 'toggle'])->name('kasir.toggle');
+
+        // F.9 Laporan, Ekspor & WhatsApp
+        Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+        Route::get('/laporan/export/pdf', [LaporanController::class, 'exportPdf'])->name('laporan.export.pdf');
+        Route::get('/laporan/export/excel', [LaporanController::class, 'exportExcel'])->name('laporan.export.excel');
+        Route::post('/laporan/rekap-wa', [LaporanController::class, 'kirimRekapHarian'])->name('laporan.rekap-wa');
+        Route::get('/laporan/{transaksi}', [LaporanController::class, 'show'])->name('laporan.show');
+        Route::post('/whatsapp-logs/{log}/retry', [LaporanController::class, 'retryWhatsapp'])->name('whatsapp.retry');
+
+        // F.8 Manajemen Pesanan
+        Route::get('/pesanan', fn () => redirect()->route('operasional.transaksi.index'))->name('pesanan.index');
     });
 
 Route::middleware(['auth', 'active', 'role:kasir'])
@@ -71,11 +103,5 @@ Route::middleware(['auth', 'active', 'role:admin,kasir'])
         Route::post('/whatsapp-logs/{whatsappLog}/retry', [WhatsappLogController::class, 'retry'])->name('whatsapp-logs.retry');
         Route::post('/whatsapp-logs/retry-all-failed', [WhatsappLogController::class, 'retryAllFailed'])->name('whatsapp-logs.retry-all');
     });
-
-Route::middleware(['auth', 'active'])->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-});
 
 require __DIR__.'/auth.php';

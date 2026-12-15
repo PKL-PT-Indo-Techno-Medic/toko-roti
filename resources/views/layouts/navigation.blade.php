@@ -23,16 +23,19 @@
                         {{ $user?->role === 'admin' ? 'Dashboard' : ($user?->role === 'kasir' ? 'Dashboard Kasir' : __('Dashboard')) }}
                     </x-nav-link>
                     @if ($user?->role === 'admin')
-                        <x-nav-link :href="route('admin.kategoris.index')" :active="request()->routeIs('admin.kategoris.*')">
+                        <x-nav-link :href="route('admin.kategori.index')" :active="request()->routeIs('admin.kategori.*')">
                             Kategori
                         </x-nav-link>
                         <x-nav-link :href="route('admin.produk.index')" :active="request()->routeIs('admin.produk.*')">
                             Produk Roti
                         </x-nav-link>
-                        <x-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
-                            Pengguna
+                        <x-nav-link :href="route('admin.stok.index')" :active="request()->routeIs('admin.stok.*')">
+                            Stok
                         </x-nav-link>
-                        <x-nav-link :href="route('admin.pelanggans.index')" :active="request()->routeIs('admin.pelanggans.*')">
+                        <x-nav-link :href="route('admin.kasir.index')" :active="request()->routeIs('admin.kasir.*')">
+                            Kasir
+                        </x-nav-link>
+                        <x-nav-link :href="route('admin.pelanggan.index')" :active="request()->routeIs('admin.pelanggan.*')">
                             Pelanggan
                         </x-nav-link>
                         <x-nav-link :href="route('admin.laporan.index')" :active="request()->routeIs('admin.laporan.*')">
@@ -125,16 +128,19 @@
                 {{ $user?->role === 'admin' ? 'Dashboard Admin' : ($user?->role === 'kasir' ? 'Dashboard Kasir' : __('Dashboard')) }}
             </x-responsive-nav-link>
             @if ($user?->role === 'admin')
-                <x-responsive-nav-link :href="route('admin.kategoris.index')" :active="request()->routeIs('admin.kategoris.*')">
+                <x-responsive-nav-link :href="route('admin.kategori.index')" :active="request()->routeIs('admin.kategori.*')">
                     Kategori
                 </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('admin.produk.index')" :active="request()->routeIs('admin.produk.*')">
                     Produk Roti
                 </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
-                    Pengguna
+                <x-responsive-nav-link :href="route('admin.stok.index')" :active="request()->routeIs('admin.stok.*')">
+                    Stok
                 </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('admin.pelanggans.index')" :active="request()->routeIs('admin.pelanggans.*')">
+                <x-responsive-nav-link :href="route('admin.kasir.index')" :active="request()->routeIs('admin.kasir.*')">
+                    Kasir
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('admin.pelanggan.index')" :active="request()->routeIs('admin.pelanggan.*')">
                     Pelanggan
                 </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('admin.laporan.index')" :active="request()->routeIs('admin.laporan.*')">

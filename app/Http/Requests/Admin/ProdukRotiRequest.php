@@ -2,62 +2,43 @@
 
 namespace App\Http\Requests\Admin;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class ProdukRotiRequest extends FormRequest
 {
+    /**
+     * Determine if the user is authorized to make this request.
+     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * @return array<string, mixed>
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        $produkId = $this->route('produk')?->id;
-
         return [
-            'kategori_id' => [
-                'required',
-                'integer',
-                Rule::exists('kategoris', 'id')->whereNull('deleted_at'),
-            ],
-            'nama_produk' => [
-                'required',
-                'string',
-                'min:2',
-                'max:150',
-                Rule::unique('produk_rotis', 'nama_produk')
-                    ->whereNull('deleted_at')
-                    ->ignore($produkId),
-            ],
-            'deskripsi_singkat' => ['nullable', 'string', 'max:300'],
-            'deskripsi_lengkap' => ['nullable', 'string', 'max:2000'],
+            'kategori_id' => ['required', Rule::exists('kategoris', 'id')->whereNull('deleted_at')],
+            'nama_produk' => ['required', 'string', 'max:150'],
             'harga_jual' => ['required', 'numeric', 'min:0'],
             'stok_harian' => ['required', 'integer', 'min:0'],
-            'is_tersedia' => ['nullable', 'boolean'],
-            'is_featured' => ['nullable', 'boolean'],
-            'gambar_file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'is_tersedia' => ['required', 'boolean'],
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [
-            'kategori_id.required' => 'Kategori wajib dipilih.',
-            'kategori_id.exists' => 'Kategori yang dipilih tidak valid.',
+            'kategori_id.required' => 'Kategori roti wajib dipilih.',
             'nama_produk.required' => 'Nama produk wajib diisi.',
-            'nama_produk.unique' => 'Nama produk tersebut sudah terdaftar.',
-            'harga_jual.required' => 'Harga jual wajib diisi.',
-            'stok_harian.required' => 'Stok harian wajib diisi.',
-            'gambar_file.image' => 'File harus berupa gambar (jpg, jpeg, png, atau webp).',
-            'gambar_file.max' => 'Ukuran gambar maksimal 2 MB.',
+            'harga_jual.min' => 'Harga jual tidak boleh bernilai negatif.',
+            'stok_harian.min' => 'Stok harian tidak boleh bernilai negatif.',
         ];
     }
 }

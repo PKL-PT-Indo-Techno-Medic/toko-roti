@@ -3,73 +3,52 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\KategoriRequest;
 use App\Models\Kategori;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Illuminate\Validation\Rule;
 
 class KategoriController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request)
     {
-        $search = trim((string) $request->query('q', ''));
+        $kategoris = Kategori::withCount('produkRotis')->latest()->get();
+        $editItem = $request->filled('edit') ? Kategori::find($request->edit) : null;
 
-        $kategoris = Kategori::query()
-            ->withCount('produkRotis')
-            ->when($search !== '', fn ($q) => $q->whereRaw('LOWER(nama_kategori) LIKE ?', ['%'.mb_strtolower($search).'%']))
-            ->orderBy('nama_kategori')
-            ->paginate(12)
-            ->withQueryString();
+        return view('admin.kategori.index', compact('kategoris', 'editItem'));
+    }
 
-        return view('admin.kategoris.index', [
-            'kategoris' => $kategoris,
-            'search' => $search,
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'nama_kategori' => [
+                'required', 'string', 'max:100',
+                Rule::unique('kategoris', 'nama_kategori')->whereNull('deleted_at'),
+            ],
+        ], ['nama_kategori.required' => 'Nama kategori wajib diisi.']);
+
+        Kategori::create($data);
+
+        return redirect()->route('admin.kategori.index')->with('success', 'Kategori berhasil ditambahkan.');
+    }
+
+    public function update(Request $request, Kategori $kategori)
+    {
+        $data = $request->validate([
+            'nama_kategori' => [
+                'required', 'string', 'max:100',
+                Rule::unique('kategoris', 'nama_kategori')->whereNull('deleted_at')->ignore($kategori->id),
+            ],
         ]);
+
+        $kategori->update($data);
+
+        return redirect()->route('admin.kategori.index')->with('success', 'Kategori berhasil diperbarui.');
     }
 
-    public function create(): View
+    public function destroy(Kategori $kategori)
     {
-        return view('admin.kategoris.create');
-    }
+        $kategori->delete(); // Soft delete (REQ-2.5)
 
-    public function store(KategoriRequest $request): RedirectResponse
-    {
-        Kategori::create($request->validated());
-
-        return redirect()
-            ->route('admin.kategoris.index')
-            ->with('status', 'Kategori berhasil ditambahkan.');
-    }
-
-    public function edit(Kategori $kategori): View
-    {
-        return view('admin.kategoris.edit', [
-            'kategori' => $kategori,
-        ]);
-    }
-
-    public function update(KategoriRequest $request, Kategori $kategori): RedirectResponse
-    {
-        $kategori->update($request->validated());
-
-        return redirect()
-            ->route('admin.kategoris.index')
-            ->with('status', 'Kategori berhasil diperbarui.');
-    }
-
-    public function destroy(Kategori $kategori): RedirectResponse
-    {
-        if ($kategori->produkRotis()->exists()) {
-            return redirect()
-                ->route('admin.kategoris.index')
-                ->with('error', 'Kategori tidak dapat dihapus karena masih digunakan oleh produk aktif.');
-        }
-
-        $kategori->delete();
-
-        return redirect()
-            ->route('admin.kategoris.index')
-            ->with('status', 'Kategori berhasil dihapus.');
+        return redirect()->route('admin.kategori.index')->with('success', 'Kategori berhasil dihapus (soft delete).');
     }
 }

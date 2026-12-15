@@ -3,70 +3,59 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\PelangganRequest;
 use App\Models\Pelanggan;
-use Illuminate\Http\RedirectResponse;
+use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class PelangganController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request)
     {
-        $search = trim((string) $request->query('q', ''));
+        $search = trim((string) $request->query('search', ''));
 
-        $pelanggans = Pelanggan::query()
-            ->withCount('transaksis')
-            ->withSum([
-                'transaksis as total_belanja_sah' => fn ($q) => $q->whereIn('status_pesanan', ['diproses', 'siap_diambil', 'selesai']),
-            ], 'total_harga')
-            ->when($search !== '', function ($q) use ($search) {
-                $needle = '%'.mb_strtolower($search).'%';
-                $q->where(function ($sub) use ($needle) {
-                    $sub->whereRaw('LOWER(nama) LIKE ?', [$needle])
-                        ->orWhere('no_whatsapp', 'like', "%{$search}%");
-                });
-            })
-            ->orderByDesc('id')
-            ->paginate(12)
-            ->withQueryString();
+        $pelanggans = Pelanggan::when($search !== '', function ($q) use ($search) {
+            $term = '%'.mb_strtolower($search).'%';
+            $q->whereRaw('LOWER(nama) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(no_whatsapp) LIKE ?', [$term]);
+        })->latest()->paginate(15)->withQueryString();
 
-        return view('admin.pelanggans.index', [
-            'pelanggans' => $pelanggans,
-            'search' => $search,
-        ]);
+        $editItem = $request->filled('edit') ? Pelanggan::find($request->edit) : null;
+
+        return view('admin.pelanggan.index', compact('pelanggans', 'editItem', 'search'));
     }
 
-    public function show(Pelanggan $pelanggan): View
+    public function store(Request $request)
     {
-        $pelanggan->load([
-            'transaksis' => fn ($q) => $q->with('detailTransaksis.produkRoti')->latest('id'),
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:150'],
+            'no_whatsapp' => ['required', 'string', 'max:25'],
+            'alamat' => ['nullable', 'string'],
         ]);
 
-        return view('admin.pelanggans.show', [
-            'pelanggan' => $pelanggan,
-        ]);
+        $data['no_whatsapp'] = WhatsAppService::normalizePhone($data['no_whatsapp']);
+        Pelanggan::create($data);
+
+        return redirect()->route('admin.pelanggan.index')->with('success', 'Data pelanggan berhasil ditambahkan.');
     }
 
-    public function edit(Pelanggan $pelanggan): View
+    public function update(Request $request, Pelanggan $pelanggan)
     {
-        return view('admin.pelanggans.edit', [
-            'pelanggan' => $pelanggan,
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:150'],
+            'no_whatsapp' => ['required', 'string', 'max:25'],
+            'alamat' => ['nullable', 'string'],
         ]);
+
+        $data['no_whatsapp'] = WhatsAppService::normalizePhone($data['no_whatsapp']);
+        $pelanggan->update($data);
+
+        return redirect()->route('admin.pelanggan.index')->with('success', 'Data pelanggan berhasil diperbarui.');
     }
 
-    public function update(PelangganRequest $request, Pelanggan $pelanggan): RedirectResponse
+    public function destroy(Pelanggan $pelanggan)
     {
-        $validated = $request->validated();
+        $pelanggan->delete();
 
-        $pelanggan->update([
-            'nama' => trim($validated['nama']),
-            'no_whatsapp' => $validated['no_whatsapp'],
-            'alamat' => isset($validated['alamat']) ? trim((string) $validated['alamat']) : null,
-        ]);
-
-        return redirect()
-            ->route('admin.pelanggans.show', $pelanggan)
-            ->with('status', 'Data pelanggan berhasil diperbarui.');
+        return redirect()->route('admin.pelanggan.index')->with('success', 'Data pelanggan berhasil dihapus.');
     }
 }

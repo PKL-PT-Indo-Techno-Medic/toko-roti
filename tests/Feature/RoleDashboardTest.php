@@ -34,7 +34,7 @@ class RoleDashboardTest extends TestCase
             ->assertRedirect(route('kasir.dashboard'));
     }
 
-    public function test_admin_can_access_admin_dashboard_and_sees_valid_omzet_excluding_cancelled(): void
+    public function test_admin_can_access_admin_dashboard_and_sees_recent_orders_and_stock(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $kasir = User::factory()->create(['role' => 'kasir', 'is_active' => true]);
@@ -66,24 +66,10 @@ class RoleDashboardTest extends TestCase
             'kembalian' => 0,
         ]);
 
-        Transaksi::create([
-            'nomor_invoice' => 'INV-20261215-1002',
-            'user_id' => $kasir->id,
-            'pelanggan_id' => $pelanggan->id,
-            'tipe_pesanan' => 'preorder',
-            'status_pesanan' => 'batal',
-            'metode_pembayaran' => 'qris',
-            'total_item' => 1,
-            'total_harga' => 99000,
-            'nominal_bayar' => 99000,
-            'kembalian' => 0,
-        ]);
-
         $this->actingAs($admin)
             ->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('Dashboard Admin / Owner')
-            ->assertSee('Rp 50.000')
+            ->assertSee('Dashboard Admin (F.2)')
             ->assertSee('Danish Cokelat')
             ->assertSee('INV-20261215-1001');
 

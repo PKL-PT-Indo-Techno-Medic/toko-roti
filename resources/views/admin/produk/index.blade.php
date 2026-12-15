@@ -1,105 +1,95 @@
-<x-app-layout>
-    <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+@extends('layouts.admin')
+@section('title', 'Produk Roti')
+@section('heading', 'Data Produk Roti (F.4)')
+
+@section('content')
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="bg-white p-5 rounded-xl border shadow-sm h-fit">
+        <h3 class="font-semibold mb-4">{{ $editItem ? 'Edit Produk Roti' : 'Tambah Produk Roti' }}</h3>
+        <form method="POST" action="{{ $editItem ? route('admin.produk.update', $editItem) : route('admin.produk.store') }}" class="space-y-3">
+            @csrf
+            @if($editItem) @method('PUT') @endif
+
             <div>
-                <h2 class="font-semibold text-xl text-gray-900 leading-tight">Master Produk Roti</h2>
-                <p class="text-sm text-gray-500 mt-0.5">Kelola katalog menu, harga jual, stok harian, dan gambar produk.</p>
-            </div>
-            <a href="{{ route('admin.produk.create') }}" class="inline-flex items-center px-4 py-2 rounded-lg bg-[#f85322] hover:bg-[#e14416] text-white text-sm font-semibold transition-colors">
-                + Tambah Produk
-            </a>
-        </div>
-    </x-slot>
-
-    <div class="py-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            <x-flash-alerts />
-
-            <form method="GET" action="{{ route('admin.produk.index') }}" class="flex flex-wrap gap-2">
-                <input
-                    type="search"
-                    name="q"
-                    value="{{ $search }}"
-                    placeholder="Cari nama produk..."
-                    class="flex-1 min-w-[200px] rounded-lg border-gray-300 text-sm focus:border-[#421b11] focus:ring-[#421b11]"
-                >
-                <select name="kategori_id" class="rounded-lg border-gray-300 text-sm focus:border-[#421b11] focus:ring-[#421b11]">
-                    <option value="">Semua Kategori</option>
-                    @foreach ($kategoris as $kat)
-                        <option value="{{ $kat->id }}" @selected((string) $kategoriId === (string) $kat->id)>
+                <label for="kategori_id" class="block text-sm font-medium mb-1">Kategori</label>
+                <select id="kategori_id" name="kategori_id" class="w-full border rounded-lg px-3 py-2 text-sm" required>
+                    <option value="">-- Pilih Kategori --</option>
+                    @foreach($kategoris as $kat)
+                        <option value="{{ $kat->id }}" @selected(old('kategori_id', $editItem->kategori_id ?? '') == $kat->id)>
                             {{ $kat->nama_kategori }}
                         </option>
                     @endforeach
                 </select>
-                <button type="submit" class="px-4 py-2 rounded-lg bg-[#421b11] text-white text-sm font-semibold">Filter</button>
-                @if ($search !== '' || $kategoriId)
-                    <a href="{{ route('admin.produk.index') }}" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 text-sm font-medium">Reset</a>
-                @endif
-            </form>
-
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-100 text-sm">
-                        <thead class="bg-gray-50 text-gray-500 text-xs uppercase">
-                            <tr>
-                                <th class="px-4 py-3 text-left font-medium">Produk</th>
-                                <th class="px-4 py-3 text-left font-medium">Kategori</th>
-                                <th class="px-4 py-3 text-right font-medium">Harga Jual</th>
-                                <th class="px-4 py-3 text-center font-medium">Stok Harian</th>
-                                <th class="px-4 py-3 text-center font-medium">Status</th>
-                                <th class="px-4 py-3 text-right font-medium">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100">
-                            @forelse ($produks as $produk)
-                                <tr class="hover:bg-gray-50">
-                                    <td class="px-4 py-3">
-                                        <div class="flex items-center gap-3">
-                                            <img src="{{ $produk->gambar_url }}" alt="{{ $produk->nama_produk }}" class="size-11 rounded-lg object-contain bg-gray-50 border border-gray-100 shrink-0">
-                                            <div class="min-w-0">
-                                                <p class="font-medium text-gray-900">{{ $produk->nama_produk }}</p>
-                                                @if ($produk->deskripsi_singkat)
-                                                    <p class="text-xs text-gray-500 truncate max-w-xs">{{ $produk->deskripsi_singkat }}</p>
-                                                @endif
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td class="px-4 py-3 text-gray-600 whitespace-nowrap">
-                                        {{ $produk->kategori?->nama_kategori ?? '-' }}
-                                    </td>
-                                    <td class="px-4 py-3 text-right font-semibold text-gray-900 whitespace-nowrap">
-                                        Rp {{ number_format($produk->harga_jual, 0, ',', '.') }}
-                                    </td>
-                                    <td class="px-4 py-3 text-center whitespace-nowrap">
-                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold {{ $produk->stok_harian === 0 ? 'bg-red-100 text-red-700' : ($produk->stok_harian <= 5 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800') }}">
-                                            {{ $produk->stok_harian }}
-                                        </span>
-                                    </td>
-                                    <td class="px-4 py-3 text-center whitespace-nowrap">
-                                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold {{ $produk->is_tersedia ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600' }}">
-                                            {{ $produk->is_tersedia ? 'Tersedia' : 'Nonaktif' }}
-                                        </span>
-                                    </td>
-                                    <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
-                                        <a href="{{ route('admin.produk.edit', $produk) }}" class="text-sm font-medium text-[#421b11] hover:underline">Edit</a>
-                                        <form method="POST" action="{{ route('admin.produk.destroy', $produk) }}" class="inline" onsubmit="return confirm('Hapus produk ini?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-sm font-medium text-red-600 hover:underline">Hapus</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="6" class="px-4 py-8 text-center text-gray-500">Belum ada data produk.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
             </div>
-
-            {{ $produks->links() }}
-        </div>
+            <div>
+                <label for="nama_produk" class="block text-sm font-medium mb-1">Nama Produk</label>
+                <input id="nama_produk" type="text" name="nama_produk" value="{{ old('nama_produk', $editItem->nama_produk ?? '') }}" class="w-full border rounded-lg px-3 py-2 text-sm" required>
+            </div>
+            <div>
+                <label for="harga_jual" class="block text-sm font-medium mb-1">Harga Jual (Rp)</label>
+                <input id="harga_jual" type="number" min="0" name="harga_jual" value="{{ old('harga_jual', $editItem->harga_jual ?? 0) }}" class="w-full border rounded-lg px-3 py-2 text-sm" required>
+            </div>
+            <div>
+                <label for="stok_harian" class="block text-sm font-medium mb-1">Stok Harian</label>
+                <input id="stok_harian" type="number" min="0" name="stok_harian" value="{{ old('stok_harian', $editItem->stok_harian ?? 0) }}" class="w-full border rounded-lg px-3 py-2 text-sm" required>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+                <input type="hidden" name="is_tersedia" value="0">
+                <input type="checkbox" id="is_tersedia" name="is_tersedia" value="1"
+                       @checked(old('is_tersedia', $editItem->is_tersedia ?? true))>
+                <label for="is_tersedia" class="text-sm">Tersedia di Katalog & POS</label>
+            </div>
+            <p class="text-xs text-gray-500">Aset gambar otomatis membaca <code>public/images/produk/{id}.jpg</code>.</p>
+            <div class="flex gap-2 pt-2">
+                <button type="submit" class="px-4 py-2 bg-[#1659A7] text-white rounded-lg text-sm font-medium">Simpan</button>
+                @if($editItem)
+                    <a href="{{ route('admin.produk.index') }}" class="px-4 py-2 bg-gray-100 rounded-lg text-sm">Batal</a>
+                @endif
+            </div>
+        </form>
     </div>
-</x-app-layout>
+
+    <div class="lg:col-span-2 bg-white rounded-xl border shadow-sm overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-gray-50 text-xs uppercase text-gray-500">
+                <tr>
+                    <th class="px-4 py-3">ID & Foto</th>
+                    <th class="px-4 py-3">Produk</th>
+                    <th class="px-4 py-3">Harga</th>
+                    <th class="px-4 py-3">Stok</th>
+                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y">
+                @foreach($produks as $p)
+                    <tr>
+                        <td class="px-4 py-3 flex items-center gap-2">
+                            <img src="{{ $p->gambar_url }}" alt="{{ $p->nama_produk }}" class="w-10 h-10 rounded object-cover border">
+                            <span class="text-xs text-gray-400">#{{ $p->id }}</span>
+                        </td>
+                        <td class="px-4 py-3">
+                            <div class="font-medium">{{ $p->nama_produk }}</div>
+                            <div class="text-xs text-gray-500">{{ $p->kategori->nama_kategori ?? '-' }}</div>
+                        </td>
+                        <td class="px-4 py-3">Rp {{ number_format($p->harga_jual, 0, ',', '.') }}</td>
+                        <td class="px-4 py-3">{{ $p->stok_harian }}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-0.5 rounded text-xs {{ $p->is_tersedia ? 'bg-[#2F8F64]/15 text-[#2F8F64]' : 'bg-gray-200 text-gray-600' }}">
+                                {{ $p->is_tersedia ? 'Aktif' : 'Nonaktif' }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 space-x-2">
+                            <a href="{{ route('admin.produk.index', ['edit' => $p->id]) }}" class="text-[#1659A7] hover:underline">Edit</a>
+                            <form method="POST" action="{{ route('admin.produk.destroy', $p) }}" class="inline" onsubmit="return confirm('Hapus produk ini?')">
+                                @csrf @method('DELETE')
+                                <button class="text-red-600 hover:underline">Hapus</button>
+                            </form>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+@endsection

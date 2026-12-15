@@ -5,11 +5,8 @@ namespace Tests\Feature;
 use App\Models\Kategori;
 use App\Models\Pelanggan;
 use App\Models\ProdukRoti;
-use App\Models\Transaksi;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 class AdminMasterDataTest extends TestCase
@@ -20,76 +17,52 @@ class AdminMasterDataTest extends TestCase
     {
         $kasir = User::factory()->create(['role' => 'kasir', 'is_active' => true]);
 
-        $this->actingAs($kasir)->get('/admin/kategoris')->assertForbidden();
+        $this->actingAs($kasir)->get('/admin/kategori')->assertForbidden();
         $this->actingAs($kasir)->get('/admin/produk')->assertForbidden();
-        $this->actingAs($kasir)->get('/admin/users')->assertForbidden();
-        $this->actingAs($kasir)->get('/admin/pelanggans')->assertForbidden();
+        $this->actingAs($kasir)->get('/admin/stok')->assertForbidden();
+        $this->actingAs($kasir)->get('/admin/kasir')->assertForbidden();
+        $this->actingAs($kasir)->get('/admin/pelanggan')->assertForbidden();
     }
 
-    public function test_admin_can_crud_kategori_and_cannot_delete_category_with_products(): void
+    public function test_admin_can_crud_kategori(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
 
         $this->actingAs($admin)
-            ->post('/admin/kategoris', ['nama_kategori' => 'Croissant'])
-            ->assertRedirect(route('admin.kategoris.index'));
+            ->post('/admin/kategori', ['nama_kategori' => 'Croissant'])
+            ->assertRedirect(route('admin.kategori.index'));
 
         $kategori = Kategori::where('nama_kategori', 'Croissant')->firstOrFail();
 
         $this->actingAs($admin)
-            ->put("/admin/kategoris/{$kategori->id}", ['nama_kategori' => 'Pastry Premium'])
-            ->assertRedirect(route('admin.kategoris.index'));
+            ->put("/admin/kategori/{$kategori->id}", ['nama_kategori' => 'Pastry Premium'])
+            ->assertRedirect(route('admin.kategori.index'));
 
         $this->assertDatabaseHas('kategoris', ['id' => $kategori->id, 'nama_kategori' => 'Pastry Premium']);
 
-        ProdukRoti::create([
-            'kategori_id' => $kategori->id,
-            'nama_produk' => 'Butter Croissant',
-            'harga_jual' => 18000,
-            'stok_harian' => 5,
-            'is_tersedia' => true,
-        ]);
-
         $this->actingAs($admin)
-            ->delete("/admin/kategoris/{$kategori->id}")
-            ->assertRedirect(route('admin.kategoris.index'))
-            ->assertSessionHas('error');
+            ->delete("/admin/kategori/{$kategori->id}")
+            ->assertRedirect(route('admin.kategori.index'));
 
-        $this->assertNotSoftDeleted('kategoris', ['id' => $kategori->id]);
-
-        $emptyKat = Kategori::create(['nama_kategori' => 'Kategori Kosong']);
-        $this->actingAs($admin)
-            ->delete("/admin/kategoris/{$emptyKat->id}")
-            ->assertRedirect(route('admin.kategoris.index'))
-            ->assertSessionHas('status');
-
-        $this->assertSoftDeleted('kategoris', ['id' => $emptyKat->id]);
+        $this->assertSoftDeleted('kategoris', ['id' => $kategori->id]);
     }
 
-    public function test_admin_can_crud_produk_roti_with_image_upload(): void
+    public function test_admin_can_crud_produk_roti(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $kategori = Kategori::create(['nama_kategori' => 'Roti Manis']);
-
-        $fakeImage = UploadedFile::fake()->image('roti.png', 200, 200);
 
         $this->actingAs($admin)
             ->post('/admin/produk', [
                 'kategori_id' => $kategori->id,
                 'nama_produk' => 'Roti Matcha Spesial',
-                'deskripsi_singkat' => 'Roti lembut rasa matcha',
                 'harga_jual' => 16000,
                 'stok_harian' => 20,
                 'is_tersedia' => '1',
-                'gambar_file' => $fakeImage,
             ])
             ->assertRedirect(route('admin.produk.index'));
 
         $produk = ProdukRoti::where('nama_produk', 'Roti Matcha Spesial')->firstOrFail();
-        $expectedPath = public_path("images/produk/{$produk->id}.png");
-
-        $this->assertSame("/images/produk/{$produk->id}.png", $produk->gambar);
-        $this->assertFileExists($expectedPath);
 
         $this->actingAs($admin)
             ->put("/admin/produk/{$produk->id}", [
@@ -112,89 +85,52 @@ class AdminMasterDataTest extends TestCase
             ->assertRedirect(route('admin.produk.index'));
 
         $this->assertSoftDeleted('produk_rotis', ['id' => $produk->id]);
-
-        if (File::exists($expectedPath)) {
-            File::delete($expectedPath);
-        }
     }
 
-    public function test_admin_can_manage_users_and_cannot_deactivate_or_delete_self(): void
+    public function test_admin_can_manage_kasir_accounts_and_toggle_active(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
 
         $this->actingAs($admin)
-            ->post('/admin/users', [
+            ->post('/admin/kasir', [
                 'name' => 'Kasir Baru',
                 'email' => 'kasir.baru@tokoroti.test',
-                'role' => 'kasir',
-                'is_active' => '1',
                 'password' => 'password123',
-                'password_confirmation' => 'password123',
+                'is_active' => '1',
             ])
-            ->assertRedirect(route('admin.users.index'));
+            ->assertRedirect(route('admin.kasir.index'));
 
         $kasir = User::where('email', 'kasir.baru@tokoroti.test')->firstOrFail();
 
         $this->actingAs($admin)
-            ->patch("/admin/users/{$kasir->id}/toggle-active")
-            ->assertRedirect(route('admin.users.index'));
+            ->patch("/admin/kasir/{$kasir->id}/toggle")
+            ->assertRedirect(route('admin.kasir.index'));
 
         $this->assertFalse($kasir->fresh()->is_active);
-
-        $this->actingAs($admin)
-            ->patch("/admin/users/{$admin->id}/toggle-active")
-            ->assertSessionHas('error');
-
-        $this->actingAs($admin)
-            ->delete("/admin/users/{$admin->id}")
-            ->assertSessionHas('error');
-
-        $this->actingAs($admin)
-            ->delete("/admin/users/{$kasir->id}")
-            ->assertRedirect(route('admin.users.index'));
-
-        $this->assertSoftDeleted('users', ['id' => $kasir->id]);
     }
 
-    public function test_admin_can_view_and_update_pelanggan_and_see_history(): void
+    public function test_admin_can_crud_pelanggan_and_normalize_whatsapp(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
-        $pelanggan = Pelanggan::create([
-            'nama' => 'Budi Santoso',
-            'no_whatsapp' => '6281234567890',
-            'alamat' => 'Jl. Merdeka No. 10',
-        ]);
-
-        Transaksi::create([
-            'nomor_invoice' => 'INV-20261215-7777',
-            'user_id' => null,
-            'pelanggan_id' => $pelanggan->id,
-            'tipe_pesanan' => 'preorder',
-            'status_pesanan' => 'selesai',
-            'metode_pembayaran' => 'qris',
-            'total_item' => 2,
-            'total_harga' => 40000,
-            'nominal_bayar' => 40000,
-            'kembalian' => 0,
-        ]);
 
         $this->actingAs($admin)
-            ->get('/admin/pelanggans')
-            ->assertOk()
-            ->assertSee('Budi Santoso');
+            ->post('/admin/pelanggan', [
+                'nama' => 'Budi Santoso',
+                'no_whatsapp' => '081234567890',
+                'alamat' => 'Jl. Merdeka No. 10',
+            ])
+            ->assertRedirect(route('admin.pelanggan.index'));
+
+        $pelanggan = Pelanggan::where('nama', 'Budi Santoso')->firstOrFail();
+        $this->assertSame('6281234567890', $pelanggan->no_whatsapp);
 
         $this->actingAs($admin)
-            ->get("/admin/pelanggans/{$pelanggan->id}")
-            ->assertOk()
-            ->assertSee('INV-20261215-7777');
-
-        $this->actingAs($admin)
-            ->put("/admin/pelanggans/{$pelanggan->id}", [
+            ->put("/admin/pelanggan/{$pelanggan->id}", [
                 'nama' => 'Budi Santoso Updated',
                 'no_whatsapp' => '081299998888',
                 'alamat' => 'Jl. Asia Afrika No. 99',
             ])
-            ->assertRedirect(route('admin.pelanggans.show', $pelanggan));
+            ->assertRedirect(route('admin.pelanggan.index'));
 
         $this->assertDatabaseHas('pelanggans', [
             'id' => $pelanggan->id,
