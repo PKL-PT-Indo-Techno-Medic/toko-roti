@@ -21,6 +21,14 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable, SoftDeletes;
 
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'role' => 'kasir',
+        'is_active' => true,
+    ];
+
     protected function casts(): array
     {
         return [

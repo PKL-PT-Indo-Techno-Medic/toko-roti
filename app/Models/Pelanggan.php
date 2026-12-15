@@ -14,8 +14,13 @@ class Pelanggan extends Model
         'alamat',
     ];
 
-    public function transakis()
+    public function transaksis()
     {
         return $this->hasMany(Transaksi::class, 'pelanggan_id');
+    }
+
+    public function transakis()
+    {
+        return $this->transaksis();
     }
 }

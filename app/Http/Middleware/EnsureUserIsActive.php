@@ -1,4 +1,3 @@
-
 <?php
 
 namespace App\Http\Middleware;
@@ -16,7 +15,7 @@ class EnsureUserIsActive
     ): Response {
         $user = $request->user();
 
-        if (!$user || !$user->is_active) {
+        if (! $user || ! $user->is_active) {
             Auth::logout();
 
             $request->session()->invalidate();
