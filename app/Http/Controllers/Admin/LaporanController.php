@@ -47,7 +47,7 @@ class LaporanController extends Controller
 
         $jumlahTransaksi = (clone $query)->count();
         $omzetTercatat = (clone $query)
-            ->whereIn('status_pesanan', ['diproses', 'siap_diambil', 'selesai'])
+            ->whereIn('status_pesanan', Transaksi::STATUS_OMZET_SAH)
             ->sum('total_harga');
 
         $transaksis = $query->latest()->paginate(15)->withQueryString();
@@ -97,11 +97,11 @@ class LaporanController extends Controller
         }
 
         $validIds = $transaksis
-            ->whereIn('status_pesanan', ['diproses', 'siap_diambil', 'selesai'])
+            ->whereIn('status_pesanan', Transaksi::STATUS_OMZET_SAH)
             ->pluck('id');
 
         $omzetTercatat = $transaksis
-            ->whereIn('status_pesanan', ['diproses', 'siap_diambil', 'selesai'])
+            ->whereIn('status_pesanan', Transaksi::STATUS_OMZET_SAH)
             ->sum('total_harga');
 
         $itemTerjual = DetailTransaksi::with('produkRoti')

@@ -26,8 +26,10 @@
                 <select name="status" class="rounded-lg border-gray-300 text-sm">
                     <option value="">Semua Status</option>
                     <option value="menunggu_dp" @selected($status === 'menunggu_dp')>Menunggu DP</option>
+                    <option value="masuk_antrean" @selected($status === 'masuk_antrean')>Masuk Antrean</option>
                     <option value="diproses" @selected($status === 'diproses')>Diproses</option>
                     <option value="siap_diambil" @selected($status === 'siap_diambil')>Siap Diambil</option>
+                    <option value="dikirim" @selected($status === 'dikirim')>Sedang Diantar</option>
                     <option value="selesai" @selected($status === 'selesai')>Selesai</option>
                     <option value="batal" @selected($status === 'batal')>Dibatalkan</option>
                 </select>
@@ -78,7 +80,7 @@
                                         Rp {{ number_format($trx->total_harga, 0, ',', '.') }}
                                     </td>
                                     <td class="px-4 py-3 text-center whitespace-nowrap">
-                                        <x-order-status-badge :status="$trx->status_pesanan" />
+                                        <x-order-status-badge :status="$trx->status_pesanan" :metode="$trx->metode_pengiriman ?? 'ambil_toko'" />
                                     </td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
                                         <a href="{{ route('operasional.transaksi.show', $trx) }}" class="text-sm font-medium text-[#f85322] hover:underline">

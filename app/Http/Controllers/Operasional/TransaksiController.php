@@ -38,7 +38,7 @@ class TransaksiController extends Controller
                         });
                 });
             })
-            ->when(in_array($status, ['menunggu_dp', 'diproses', 'siap_diambil', 'selesai', 'batal'], true), fn ($q) => $q->where('status_pesanan', $status))
+            ->when(in_array($status, ['menunggu_dp', 'masuk_antrean', 'diproses', 'siap_diambil', 'dikirim', 'selesai', 'batal'], true), fn ($q) => $q->where('status_pesanan', $status))
             ->when(in_array($tipe, ['langsung', 'preorder', 'kurir'], true), fn ($q) => $q->where('tipe_pesanan', $tipe))
             ->latest('id')
             ->paginate(15)
@@ -88,14 +88,18 @@ class TransaksiController extends Controller
     public function updateStatus(Request $request, Transaksi $transaksi, OrderStatusService $orderStatusService)
     {
         $validated = $request->validate([
-            'status_pesanan' => ['required', 'in:diproses,siap_diambil,selesai,batal'],
+            'status_pesanan'   => ['required', 'in:masuk_antrean,diproses,siap_diambil,dikirim,selesai,batal'],
+            'waktu_ambil'      => ['nullable', 'date'],
+            'info_operasional' => ['nullable', 'string', 'max:255'],
         ]);
 
         $orderStatusService->updateStatus(
             $transaksi,
             $validated['status_pesanan'],
             $request->user(),
-            'kasir' // Menandai bahwa aksi dilakukan dari panel Kasir/Operasional
+            'kasir', // Menandai bahwa aksi dilakukan dari panel Kasir/Operasional
+            $validated['waktu_ambil'] ?? null,
+            $validated['info_operasional'] ?? null
         );
 
         return back()->with('success', "Status pesanan {$transaksi->nomor_invoice} berhasil diperbarui.");

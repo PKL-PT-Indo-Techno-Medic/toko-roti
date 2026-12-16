@@ -22,10 +22,10 @@ class ProduksiController extends Controller
         // 2. Daftar Produk untuk atur estimasi khusus & izin PO
         $produks = ProdukRoti::with('kategori')->orderBy('nama_produk')->get();
 
-        // 3. Rekap Total Roti yang WAJIB Dipanggang Dapur Saat Ini (status 'diproses')
+        // 3. Rekap Total Roti yang WAJIB Dipanggang Dapur Saat Ini (status 'masuk_antrean' atau 'diproses')
         $rekapDapur = DetailTransaksi::with('produkRoti')
             ->where('jumlah_perlu_dibuat', '>', 0)
-            ->whereHas('transaksi', fn ($q) => $q->where('status_pesanan', 'diproses'))
+            ->whereHas('transaksi', fn ($q) => $q->whereIn('status_pesanan', ['masuk_antrean', 'diproses']))
             ->selectRaw('produk_roti_id, SUM(jumlah_perlu_dibuat) as total_panggang, COUNT(DISTINCT transaksi_id) as jumlah_pesanan')
             ->groupBy('produk_roti_id')
             ->get();
@@ -35,7 +35,7 @@ class ProduksiController extends Controller
             'pelanggan',
             'detailTransaksis' => fn ($q) => $q->where('jumlah_perlu_dibuat', '>', 0)->with('produkRoti'),
         ])
-            ->where('status_pesanan', 'diproses')
+            ->whereIn('status_pesanan', ['masuk_antrean', 'diproses'])
             ->whereHas('detailTransaksis', fn ($q) => $q->where('jumlah_perlu_dibuat', '>', 0))
             ->orderByRaw('CASE WHEN waktu_ambil IS NULL THEN 1 ELSE 0 END, waktu_ambil ASC')
             ->get();

@@ -64,7 +64,7 @@
                                 <div class="space-y-1">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <a href="{{ route('operasional.transaksi.show', $trx) }}" class="font-semibold text-gray-900 hover:text-[#f85322]">{{ $trx->nomor_invoice }}</a>
-                                        <x-order-status-badge :status="$trx->status_pesanan" />
+                                        <x-order-status-badge :status="$trx->status_pesanan" :metode="$trx->metode_pengiriman ?? 'ambil_toko'" />
                                         <span class="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700 capitalize">
                                             {{ $trx->tipe_pesanan }}
                                         </span>

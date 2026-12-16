@@ -4,7 +4,7 @@
             <div>
                 <div class="flex items-center gap-3">
                     <h2 class="font-semibold text-xl text-gray-900 leading-tight">{{ $transaksi->nomor_invoice }}</h2>
-                    <x-order-status-badge :status="$transaksi->status_pesanan" />
+                    <x-order-status-badge :status="$transaksi->status_pesanan" :metode="$transaksi->metode_pengiriman ?? 'ambil_toko'" />
                 </div>
                 <p class="text-sm text-gray-500 mt-0.5">
                     Dibuat {{ $transaksi->created_at?->format('d/m/Y H:i') }} &bull; Oleh: {{ $transaksi->user?->name ?? 'Pemesanan Mandiri Web' }}
@@ -26,28 +26,71 @@
             <x-flash-alerts />
 
             <!-- Aksi Status Pesanan & Pelunasan -->
-            @if (in_array($transaksi->status_pesanan, ['diproses', 'siap_diambil'], true))
-                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                            <h3 class="font-semibold text-gray-900">Perbarui Status Pesanan</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">
-                                "Siap Diambil" mengirim notifikasi WhatsApp. "Batalkan" mengembalikan stok produk satu kali.
+            @php
+                $metodeKirim = $transaksi->metode_pengiriman ?? 'ambil_toko';
+                $nextStatuses = \App\Services\OrderStatusService::nextAllowedStatuses($transaksi->status_pesanan, $metodeKirim);
+            @endphp
+            @if (in_array($transaksi->status_pesanan, ['masuk_antrean', 'diproses', 'siap_diambil', 'dikirim'], true))
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 space-y-4"
+                     x-data="{
+                         waktuAmbil: '{{ $transaksi->waktu_ambil?->format('Y-m-d\TH:i') ?? '' }}',
+                         infoOp: @js($transaksi->info_operasional ?? '')
+                     }">
+                    <div class="flex flex-wrap items-start justify-between gap-4">
+                        <div class="space-y-2 flex-1 min-w-[240px]">
+                            <h3 class="font-semibold text-gray-900">Perbarui Status &amp; Estimasi Pesanan</h3>
+                            <p class="text-xs text-gray-500">
+                                Atur estimasi siap/pengantaran dan info kurir/dapur sebelum menekan tombol status (+WA otomatis).
                             </p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                                <input type="datetime-local" x-model="waktuAmbil"
+                                       class="rounded-lg border-gray-300 text-xs">
+                                <input type="text" x-model="infoOp"
+                                       placeholder="{{ $metodeKirim === 'diantar' ? 'Nama kurir / info antar...' : 'Info dapur / catatan kasir...' }}"
+                                       class="rounded-lg border-gray-300 text-xs">
+                            </div>
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            @if ($transaksi->status_pesanan === 'diproses')
+                            @if (in_array('diproses', $nextStatuses, true) && $transaksi->status_pesanan === 'masuk_antrean')
                                 <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}">
                                     @csrf
                                     @method('PATCH')
-                                    <input type="hidden" name="status_pesanan" value="siap_diambil">
-                                    <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
-                                        Tandai Siap Diambil
+                                    <input type="hidden" name="status_pesanan" value="diproses">
+                                    <input type="hidden" name="waktu_ambil" :value="waktuAmbil">
+                                    <input type="hidden" name="info_operasional" :value="infoOp">
+                                    <button type="submit" class="px-4 py-2 rounded-lg bg-[#6B3318] hover:bg-[#421B11] text-white text-sm font-semibold">
+                                        {{ $metodeKirim === 'diantar' ? 'Persiapan & Baking (+WA)' : 'Mulai Buat (+WA)' }}
                                     </button>
                                 </form>
                             @endif
 
-                            @if ((float) $transaksi->sisa_tagihan <= 0)
+                            @if (in_array('siap_diambil', $nextStatuses, true))
+                                <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="status_pesanan" value="siap_diambil">
+                                    <input type="hidden" name="waktu_ambil" :value="waktuAmbil">
+                                    <input type="hidden" name="info_operasional" :value="infoOp">
+                                    <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
+                                        Ready / Siap Diambil (+WA)
+                                    </button>
+                                </form>
+                            @endif
+
+                            @if (in_array('dikirim', $nextStatuses, true))
+                                <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="status_pesanan" value="dikirim">
+                                    <input type="hidden" name="waktu_ambil" :value="waktuAmbil">
+                                    <input type="hidden" name="info_operasional" :value="infoOp">
+                                    <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+                                        Kirim Kurir (+WA)
+                                    </button>
+                                </form>
+                            @endif
+
+                            @if (in_array('selesai', $nextStatuses, true) && (float) $transaksi->sisa_tagihan <= 0)
                                 <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}">
                                     @csrf
                                     @method('PATCH')
@@ -58,18 +101,20 @@
                                 </form>
                             @endif
 
-                            <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}" onsubmit="return confirm('Batalkan pesanan ini dan kembalikan stok produk?')">
-                                @csrf
-                                @method('PATCH')
-                                <input type="hidden" name="status_pesanan" value="batal">
-                                <button type="submit" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">
-                                    Batalkan &amp; Pulihkan Stok
-                                </button>
-                            </form>
+                            @if (in_array('batal', $nextStatuses, true))
+                                <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}" onsubmit="return confirm('Batalkan pesanan ini dan kembalikan stok produk?')">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="status_pesanan" value="batal">
+                                    <button type="submit" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">
+                                        Batalkan &amp; Pulihkan Stok
+                                    </button>
+                                </form>
+                            @endif
                         </div>
                     </div>
 
-                    @if ((float) $transaksi->sisa_tagihan > 0)
+                    @if (in_array($transaksi->status_pesanan, ['diproses', 'siap_diambil', 'dikirim'], true) && (float) $transaksi->sisa_tagihan > 0)
                         <div class="pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-4">
                             <div>
                                 <h4 class="font-semibold text-sm text-[#6B3318]">Pelunasan Sisa Tagihan Saat Pengambilan</h4>
@@ -109,12 +154,18 @@
                     @endif
                 </div>
                 <div>
-                    <p class="text-gray-500">Tipe &amp; Jadwal / Alamat</p>
-                    <p class="font-semibold text-gray-900 mt-1 capitalize">{{ $transaksi->tipe_pesanan }}</p>
+                    <p class="text-gray-500">Metode &amp; Estimasi / Alamat</p>
+                    <p class="font-semibold text-gray-900 mt-1">
+                        {{ ($transaksi->metode_pengiriman ?? 'ambil_toko') === 'diantar' ? 'Diantar Kurir' : 'Ambil di Toko' }}
+                    </p>
                     @if ($transaksi->waktu_ambil)
-                        <p class="text-xs text-gray-500 mt-0.5">Ambil: {{ $transaksi->waktu_ambil->format('d/m/Y H:i') }}</p>
-                    @elseif ($transaksi->alamat_pengiriman)
+                        <p class="text-xs text-gray-500 mt-0.5">Estimasi: {{ $transaksi->waktu_ambil->format('d/m/Y H:i') }}</p>
+                    @endif
+                    @if ($transaksi->alamat_pengiriman)
                         <p class="text-xs text-gray-500 mt-0.5">{{ $transaksi->alamat_pengiriman }}</p>
+                    @endif
+                    @if ($transaksi->info_operasional)
+                        <p class="text-xs text-[#6B3318] font-medium mt-0.5">Info: {{ $transaksi->info_operasional }}</p>
                     @endif
                 </div>
                 <div>

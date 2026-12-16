@@ -22,12 +22,13 @@ class PaymentCallbackController extends Controller
         $signatureKey = (string) $request->input('signature_key', '');
         $transactionStatus = (string) $request->input('transaction_status', '');
         $fraudStatus = (string) $request->input('fraud_status', 'accept');
+        $transactionId = (string) $request->input('transaction_id', '');
 
-        // 1. Validasi kriptografi SHA-512 resmi Midtrans
+        // 1. Autentikasi Kriptografi SHA-512
         if (! $midtransService->verifyWebhookSignature($orderId, $statusCode, $grossAmount, $signatureKey)) {
-            Log::warning('Webhook Midtrans ditolak: signature tidak valid', ['order_id' => $orderId]);
+            Log::warning('Webhook Midtrans DITOLAK: signature tidak cocok', ['order_id' => $orderId]);
 
-            return response()->json(['message' => 'Signature tidak valid.'], 403);
+            return response()->json(['message' => 'Unauthorized signature.'], 403);
         }
 
         $transaksi = Transaksi::where('nomor_invoice', $orderId)->first();
@@ -35,11 +36,27 @@ class PaymentCallbackController extends Controller
             return response()->json(['message' => 'Transaksi tidak ditemukan.'], 404);
         }
 
-        // 2. Status berhasil bayar -> ubah ke 'diproses' + kirim WA Invoice DP Lunas
-        if (in_array($transactionStatus, ['settlement', 'capture'], true) && $fraudStatus === 'accept') {
-            $orderStatusService->confirmDpPaid($transaksi, null, 'webhook_midtrans');
+        // 2. Validasi Integritas Nominal (Anti-Tampering)
+        if (! $midtransService->isAmountValid($transaksi, $grossAmount)) {
+            Log::alert('Webhook Midtrans DITOLAK: nominal bayar tidak sesuai DP!', [
+                'order_id' => $orderId,
+                'expected_dp' => $transaksi->nominal_dp,
+                'received_amt' => $grossAmount,
+            ]);
+
+            return response()->json(['message' => 'Nominal pembayaran tidak valid.'], 422);
         }
-        // 3. Status kedaluwarsa / dibatalkan / ditolak -> batal & kembalikan stok otomatis
+
+        // 3. Proses Pembayaran Berhasil (Settlement / Capture)
+        if (in_array($transactionStatus, ['settlement', 'capture'], true) && $fraudStatus === 'accept') {
+            $orderStatusService->confirmDpPaid(
+                $transaksi,
+                null,
+                'webhook_midtrans_qris',
+                midtransTransactionId: $transactionId
+            );
+        }
+        // 4. Proses Pembayaran Kedaluwarsa / Batal
         elseif (in_array($transactionStatus, ['expire', 'cancel', 'deny'], true)) {
             if ($transaksi->status_pesanan === 'menunggu_dp') {
                 $orderStatusService->updateStatus($transaksi, 'batal', null, 'webhook_midtrans_expire');

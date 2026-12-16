@@ -139,11 +139,9 @@ export function registerBakeryStore(Alpine) {
         checkoutForm: {
             nama: '',
             no_whatsapp: '',
-            tipe_pesanan: 'preorder',
-            waktu_ambil: '',
+            metode_pengiriman: 'ambil_toko',
             alamat: '',
             metode_pembayaran: 'qris',
-            nominal_bayar: '',
             catatan: '',
         },
         checkoutErrors: {},
@@ -218,6 +216,7 @@ export function registerBakeryStore(Alpine) {
                 : [];
             saveJson(STORAGE_KEYS.CART, this.cart);
 
+            // Hydrate cart
             if (!initialData) {
                 const savedOrders = loadJson(STORAGE_KEYS.ORDERS, null);
                 this.orders = Array.isArray(savedOrders) && savedOrders.length > 0
@@ -225,8 +224,7 @@ export function registerBakeryStore(Alpine) {
                     : JSON.parse(JSON.stringify(sampleOrdersData));
             }
 
-            this.resetDefaultPickupTime();
-
+            // Default initial setup without forcing pickup datetime input
             // Sticky navbar state
             const onScroll = () => {
                 this.isScrolled = window.scrollY > 36;
@@ -468,7 +466,7 @@ export function registerBakeryStore(Alpine) {
                 this.searchQuery = '';
                 document.getElementById('katalog')?.scrollIntoView({ behavior: 'smooth' });
             } else if (promo.action === 'open-preorder') {
-                this.checkoutForm.tipe_pesanan = 'preorder';
+                this.checkoutForm.metode_pengiriman = 'ambil_toko';
                 this.openCheckoutModal();
             } else {
                 this.openCheckoutModal();
@@ -649,12 +647,11 @@ export function registerBakeryStore(Alpine) {
             this.mobileMenuOpen = false;
             this.checkoutError = '';
             this.checkoutErrors = {};
-            if (this.maxEstimasiJam() > 0) {
-                this.checkoutForm.tipe_pesanan = 'preorder';
+            if (!['qris', 'transfer'].includes(this.checkoutForm.metode_pembayaran)) {
+                this.checkoutForm.metode_pembayaran = 'qris';
             }
-            this.resetDefaultPickupTime();
-            if (this.checkoutForm.metode_pembayaran === 'tunai' && !this.checkoutForm.nominal_bayar) {
-                this.checkoutForm.nominal_bayar = String(this.cartTotalPrice || '');
+            if (!['ambil_toko', 'diantar'].includes(this.checkoutForm.metode_pengiriman)) {
+                this.checkoutForm.metode_pengiriman = 'ambil_toko';
             }
             this.checkoutModalOpen = true;
         },
@@ -665,16 +662,9 @@ export function registerBakeryStore(Alpine) {
         },
 
         onPaymentMethodChange(method) {
-            this.checkoutForm.metode_pembayaran = method;
-            if (method === 'tunai') {
-                this.checkoutForm.nominal_bayar = String(this.cartTotalPrice || '');
+            if (['qris', 'transfer'].includes(method)) {
+                this.checkoutForm.metode_pembayaran = method;
             }
-            delete this.checkoutErrors.nominal_bayar;
-        },
-
-        setCashPreset(amount) {
-            this.checkoutForm.nominal_bayar = String(amount);
-            delete this.checkoutErrors.nominal_bayar;
         },
 
         validateCheckout() {
@@ -693,42 +683,18 @@ export function registerBakeryStore(Alpine) {
                 errors.no_whatsapp = 'Masukkan nomor WhatsApp Indonesia yang valid (contoh: 081234567890 atau 6281234567890).';
             }
 
-            if (!['preorder', 'kurir'].includes(f.tipe_pesanan)) {
-                errors.tipe_pesanan = 'Pilih tipe pesanan yang tersedia.';
+            if (!['ambil_toko', 'diantar'].includes(f.metode_pengiriman)) {
+                errors.metode_pengiriman = 'Pilih metode penerimaan Ambil di Toko atau Diantar Kurir.';
             }
 
-            if (f.tipe_pesanan === 'preorder' || this.maxEstimasiJam() > 0) {
-                if (!f.waktu_ambil) {
-                    errors.waktu_ambil = 'Waktu pengambilan di toko wajib diisi untuk pesanan Ambil di Toko / Pre-order.';
-                } else {
-                    const picked = new Date(f.waktu_ambil);
-                    const minAllowed = new Date(this.minWaktuAmbil());
-                    if (Number.isNaN(picked.getTime())) {
-                        errors.waktu_ambil = 'Format waktu pengambilan tidak valid.';
-                    } else if (picked.getTime() < minAllowed.getTime()) {
-                        const est = this.maxEstimasiJam();
-                        const minStr = this.minWaktuAmbil().replace('T', ' ');
-                        errors.waktu_ambil = est > 0
-                            ? `Pesanan memerlukan waktu pembuatan minimal ${est} jam. Waktu pengambilan paling cepat adalah ${minStr}.`
-                            : `Pesanan memerlukan waktu penyiapan minimal 15 menit. Waktu pengambilan paling cepat adalah ${minStr}.`;
-                    }
-                }
-            }
-
-            if (f.tipe_pesanan === 'kurir') {
+            if (f.metode_pengiriman === 'diantar') {
                 if (!f.alamat || f.alamat.trim().length < 10) {
                     errors.alamat = 'Alamat pengiriman lengkap wajib diisi (minimal 10 karakter) untuk layanan kurir.';
                 }
             }
 
-            if (!['tunai', 'qris', 'transfer'].includes(f.metode_pembayaran)) {
-                errors.metode_pembayaran = 'Pilih metode pembayaran Tunai, QRIS, atau Transfer.';
-            }
-
-            if (f.metode_pembayaran === 'tunai') {
-                if (this.computedNominalBayar < this.cartTotalPrice) {
-                    errors.nominal_bayar = `Nominal bayar tunai minimal ${formatRupiah(this.cartTotalPrice)}.`;
-                }
+            if (!['qris', 'transfer'].includes(f.metode_pembayaran)) {
+                errors.metode_pembayaran = 'Pilih metode pembayaran QRIS atau Transfer Bank.';
             }
 
             this.checkoutErrors = errors;
@@ -745,18 +711,15 @@ export function registerBakeryStore(Alpine) {
             this.checkoutLoading = true;
 
             try {
-                const checkoutUrl = initialData?.checkoutUrl || '/pesanan/checkout';
+                const checkoutUrl = initialData?.checkoutUrl || '/checkout/dp';
                 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-                const effectiveType = this.maxEstimasiJam() > 0 ? 'preorder' : this.checkoutForm.tipe_pesanan;
                 const payload = {
                     nama: this.checkoutForm.nama.trim(),
                     no_whatsapp: this.checkoutForm.no_whatsapp,
-                    tipe_pesanan: effectiveType,
-                    waktu_ambil: this.checkoutForm.waktu_ambil || this.minWaktuAmbil(),
-                    alamat: effectiveType === 'kurir' ? this.checkoutForm.alamat.trim() : null,
+                    metode_pengiriman: this.checkoutForm.metode_pengiriman,
+                    alamat: this.checkoutForm.metode_pengiriman === 'diantar' ? this.checkoutForm.alamat.trim() : null,
                     metode_pembayaran: this.checkoutForm.metode_pembayaran,
-                    nominal_bayar: this.checkoutForm.metode_pembayaran === 'tunai' ? this.computedNominalBayar : null,
                     catatan: this.checkoutForm.catatan.trim(),
                     items: this.cart.map((item) => ({
                         produk_roti_id: item.id,

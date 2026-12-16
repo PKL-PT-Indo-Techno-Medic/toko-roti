@@ -10,7 +10,7 @@
         <input type="date" name="end_date" value="{{ request('end_date') }}" class="border border-[#DFD2C5] rounded-lg px-3 py-2">
         <select name="status_pesanan" class="border border-[#DFD2C5] rounded-lg px-3 py-2">
             <option value="">Semua Status</option>
-            @foreach(['diproses', 'siap_diambil', 'selesai', 'batal'] as $st)
+            @foreach(['menunggu_dp', 'masuk_antrean', 'diproses', 'siap_diambil', 'dikirim', 'selesai', 'batal'] as $st)
                 <option value="{{ $st }}" @selected(request('status_pesanan') === $st)>{{ $st }}</option>
             @endforeach
         </select>
@@ -73,7 +73,7 @@
                     </td>
                     <td class="px-4 py-3 text-xs">{{ $trx->tipe_pesanan }} / {{ strtoupper($trx->metode_pembayaran) }}</td>
                     <td class="px-4 py-3">
-                        <x-status-badge :status="$trx->status_pesanan" />
+                        <x-status-badge :status="$trx->status_pesanan" :metode="$trx->metode_pengiriman ?? 'ambil_toko'" />
                     </td>
                     <td class="px-4 py-3">{{ $trx->total_item }}</td>
                     <td class="px-4 py-3 font-medium">Rp {{ number_format($trx->total_harga, 0, ',', '.') }}</td>

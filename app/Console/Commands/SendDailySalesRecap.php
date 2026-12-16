@@ -17,7 +17,7 @@ class SendDailySalesRecap extends Command
         $today = now()->toDateString();
 
         $trxHariIni = Transaksi::whereDate('created_at', $today)
-            ->whereIn('status_pesanan', ['diproses', 'siap_diambil', 'selesai'])
+            ->whereIn('status_pesanan', Transaksi::STATUS_OMZET_SAH)
             ->get();
 
         $jumlahTransaksi = $trxHariIni->count();

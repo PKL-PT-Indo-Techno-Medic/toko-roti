@@ -5,109 +5,137 @@ namespace App\Services;
 use App\Models\PengaturanToko;
 use App\Models\Transaksi;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class MidtransService
 {
     public function isConfigured(): bool
     {
-        return ! empty(config('services.midtrans.server_key'))
-            && ! empty(config('services.midtrans.client_key'));
+        return ! empty(config('services.midtrans.server_key'));
     }
 
-    public function snapJsUrl(): string
+    private function baseApiUrl(): string
     {
         return config('services.midtrans.is_production')
-            ? 'https://app.midtrans.com/snap/snap.js'
-            : 'https://app.sandbox.midtrans.com/snap/snap.js';
+            ? 'https://api.midtrans.com'
+            : 'https://api.sandbox.midtrans.com';
     }
 
     /**
-     * Membuat Snap Token & Payment URL senilai nominal_dp.
-     * Jika kunci Midtrans belum diisi di .env, otomatis mengembalikan mode manual.
+     * Membuat tagihan Dynamic QRIS melalui Midtrans Core API (POST /v2/charge).
+     * Mengembalikan URL gambar QRIS asli yang langsung dirender di layar pelanggan.
      */
-    public function createDpTransaction(Transaksi $transaksi): array
+    public function createQrisDpCharge(Transaksi $transaksi): array
     {
         if (! $this->isConfigured()) {
             return [
-                'success'     => false,
-                'mode'        => 'manual',
-                'snap_token'  => null,
-                'payment_url' => null,
-                'message'     => 'Midtrans belum dikonfigurasi, beralih ke pembayaran transfer manual.',
+                'success' => false,
+                'message' => 'MIDTRANS_SERVER_KEY belum diisi di .env.',
             ];
         }
 
-        $endpoint = config('services.midtrans.is_production')
-            ? 'https://app.midtrans.com/snap/v1/transactions'
-            : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
-
         $batasMenit = PengaturanToko::batasBayarDpMenit();
+        $grossAmount = (int) round((float) $transaksi->nominal_dp);
 
         $payload = [
+            'payment_type' => 'qris',
             'transaction_details' => [
-                'order_id'     => $transaksi->nomor_invoice,
-                'gross_amount' => (int) round((float) $transaksi->nominal_dp),
+                'order_id' => $transaksi->nomor_invoice,
+                'gross_amount' => $grossAmount,
             ],
             'customer_details' => [
                 'first_name' => $transaksi->pelanggan->nama ?? 'Pelanggan',
-                'phone'      => $transaksi->pelanggan->no_whatsapp ?? '',
+                'phone' => $transaksi->pelanggan->no_whatsapp ?? '',
             ],
             'item_details' => [
                 [
-                    'id'       => 'DP-'.$transaksi->id,
-                    'price'    => (int) round((float) $transaksi->nominal_dp),
+                    'id' => 'DP-'.$transaksi->id,
+                    'price' => $grossAmount,
                     'quantity' => 1,
-                    'name'     => 'DP Pesanan '.$transaksi->nomor_invoice,
+                    'name' => substr('DP Pesanan '.$transaksi->nomor_invoice, 0, 50),
                 ],
             ],
-            'expiry' => [
-                'start_time' => now()->format('Y-m-d H:i:s O'),
-                'unit'       => 'minutes',
-                'duration'   => $batasMenit,
+            'qris' => [
+                'acquirer' => 'gopay',
             ],
-            'callbacks' => [
-                'finish' => route('lacak.show', $transaksi->kode_tracking),
+            'custom_expiry' => [
+                'order_time' => now()->format('Y-m-d H:i:s O'),
+                'expiry_duration' => $batasMenit,
+                'unit' => 'minute',
             ],
         ];
 
         try {
-            // Autentikasi resmi Midtrans: HTTP Basic Auth (Username = Server Key, Password = kosong)
             $response = Http::withBasicAuth((string) config('services.midtrans.server_key'), '')
                 ->acceptJson()
                 ->timeout(15)
-                ->post($endpoint, $payload);
+                ->post($this->baseApiUrl().'/v2/charge', $payload);
 
-            if ($response->successful()) {
+            $data = $response->json();
+
+            if (! $response->successful() || ! in_array((string) data_get($data, 'status_code'), ['200', '201'], true)) {
+                Log::warning('Midtrans Core API QRIS gagal', [
+                    'invoice' => $transaksi->nomor_invoice,
+                    'body' => $response->body(),
+                ]);
+
                 return [
-                    'success'     => true,
-                    'mode'        => 'midtrans',
-                    'snap_token'  => $response->json('token'),
-                    'payment_url' => $response->json('redirect_url'),
-                    'message'     => 'Snap token berhasil dibuat.',
+                    'success' => false,
+                    'message' => data_get($data, 'status_message', 'Gagal membuat QRIS Midtrans.'),
                 ];
             }
 
+            $qrisUrl = collect(data_get($data, 'actions', []))
+                ->firstWhere('name', 'generate-qr-code')['url'] ?? null;
+
             return [
-                'success'     => false,
-                'mode'        => 'manual',
-                'snap_token'  => null,
-                'payment_url' => null,
-                'message'     => 'Midtrans menolak permintaan: '.$response->body(),
+                'success' => ! empty($qrisUrl),
+                'qris_url' => $qrisUrl,
+                'qris_string' => data_get($data, 'qr_string'),
+                'midtrans_transaction_id' => data_get($data, 'transaction_id'),
+                'message' => 'QRIS dinamis berhasil dibuat.',
             ];
         } catch (Throwable $e) {
+            Log::error('Exception saat menghubungi Midtrans Core API', ['error' => $e->getMessage()]);
+
             return [
-                'success'     => false,
-                'mode'        => 'manual',
-                'snap_token'  => null,
-                'payment_url' => null,
-                'message'     => 'Koneksi Midtrans gagal: '.$e->getMessage(),
+                'success' => false,
+                'message' => 'Koneksi ke Midtrans gagal: '.$e->getMessage(),
             ];
         }
     }
 
     /**
-     * Verifikasi Signature SHA-512 resmi Webhook Midtrans.
+     * Pengecekan Status Aktif (Server-to-Server Pull: GET /v2/{order_id}/status).
+     * Menjamin auto-verifikasi tetap berjalan di localhost / saat webhook terlambat.
+     */
+    public function fetchTransactionStatus(string $orderId): ?array
+    {
+        if (! $this->isConfigured()) {
+            return null;
+        }
+
+        try {
+            $response = Http::withBasicAuth((string) config('services.midtrans.server_key'), '')
+                ->acceptJson()
+                ->timeout(10)
+                ->get($this->baseApiUrl()."/v2/{$orderId}/status");
+
+            return $response->successful() ? $response->json() : null;
+        } catch (Throwable $e) {
+            Log::warning('Gagal cek status aktif Midtrans', [
+                'order_id' => $orderId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
+     * Lapis Keamanan #2: Verifikasi Signature SHA-512 resmi Webhook Midtrans.
+     * PENTING: $grossAmount harus string persis kiriman Midtrans (misal "25000.00").
      */
     public function verifyWebhookSignature(
         string $orderId,
@@ -123,5 +151,13 @@ class MidtransService
         $expected = hash('sha512', $orderId.$statusCode.$grossAmount.$serverKey);
 
         return hash_equals($expected, $signatureKey);
+    }
+
+    /**
+     * Lapis Keamanan #3: Anti-Tampering Pencocokan Nominal DP.
+     */
+    public function isAmountValid(Transaksi $transaksi, string|int|float $grossAmount): bool
+    {
+        return (int) round((float) $grossAmount) === (int) round((float) $transaksi->nominal_dp);
     }
 }

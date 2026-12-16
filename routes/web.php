@@ -23,9 +23,21 @@ Route::get('/', [PublicOrderController::class, 'index'])->name('home');
 Route::get('/pesanan/katalog', [PublicOrderController::class, 'catalog'])->name('public.catalog');
 Route::post('/pesanan/checkout', [PublicOrderController::class, 'checkout'])->name('public.checkout');
 Route::get('/pesanan/status', [PublicOrderController::class, 'status'])->name('public.order.status');
-Route::post('/checkout/dp', [PublicOrderController::class, 'store'])->name('publik.checkout.store');
-Route::get('/lacak/{kode_tracking}', [PublicOrderController::class, 'track'])->name('lacak.show');
-Route::post('/lacak/{kode_tracking}/bukti-dp', [PublicOrderController::class, 'uploadBuktiDp'])->name('lacak.upload-dp');
+Route::post('/checkout/dp', [PublicOrderController::class, 'store'])
+    ->middleware('throttle:15,1')
+    ->name('publik.checkout.store');
+Route::get('/lacak/{kode_tracking}', [PublicOrderController::class, 'track'])
+    ->name('lacak.show');
+Route::get('/lacak/{kode_tracking}/cek-status', [PublicOrderController::class, 'cekStatus'])
+    ->middleware('throttle:30,1')
+    ->name('lacak.cek-status');
+Route::get('/lacak/{kode_tracking}/qris-image', [PublicOrderController::class, 'downloadQris'])
+    ->name('lacak.qris-download');
+Route::get('/lacak/{kode_tracking}/berhasil', [PublicOrderController::class, 'berhasil'])
+    ->name('lacak.berhasil');
+Route::post('/lacak/{kode_tracking}/bukti-dp', [PublicOrderController::class, 'uploadBuktiDp'])
+    ->middleware('throttle:10,1')
+    ->name('lacak.upload-dp');
 Route::post('/webhook/whatsapp', [WebhookWhatsAppController::class, 'receive']);
 
 

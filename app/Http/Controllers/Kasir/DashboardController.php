@@ -15,14 +15,14 @@ class DashboardController extends Controller
     public function index(): View
     {
         $today = now()->toDateString();
-        $validStatuses = ['diproses', 'siap_diambil', 'selesai'];
+        $validStatuses = Transaksi::STATUS_OMZET_SAH;
 
         $pesananDiproses = Transaksi::query()
-            ->where('status_pesanan', 'diproses')
+            ->whereIn('status_pesanan', ['masuk_antrean', 'diproses'])
             ->count();
 
         $pesananSiapDiambil = Transaksi::query()
-            ->where('status_pesanan', 'siap_diambil')
+            ->whereIn('status_pesanan', ['siap_diambil', 'dikirim'])
             ->count();
 
         $selesaiHariIni = Transaksi::query()
@@ -37,7 +37,7 @@ class DashboardController extends Controller
 
         $antreanPesanan = Transaksi::query()
             ->with(['pelanggan', 'detailTransaksis.produkRoti'])
-            ->whereIn('status_pesanan', ['diproses', 'siap_diambil'])
+            ->whereIn('status_pesanan', ['masuk_antrean', 'diproses', 'siap_diambil', 'dikirim'])
             ->orderBy('created_at')
             ->limit(12)
             ->get();

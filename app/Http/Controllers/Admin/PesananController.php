@@ -21,12 +21,14 @@ class PesananController extends Controller
             ->pluck('total', 'status_pesanan');
 
         $statusCounts = [
-            'semua'        => $countsRaw->sum(),
-            'menunggu_dp'  => (int) ($countsRaw['menunggu_dp'] ?? 0),
-            'diproses'     => (int) ($countsRaw['diproses'] ?? 0),
-            'siap_diambil' => (int) ($countsRaw['siap_diambil'] ?? 0),
-            'selesai'      => (int) ($countsRaw['selesai'] ?? 0),
-            'batal'        => (int) ($countsRaw['batal'] ?? 0),
+            'semua'         => $countsRaw->sum(),
+            'menunggu_dp'   => (int) ($countsRaw['menunggu_dp'] ?? 0),
+            'masuk_antrean' => (int) ($countsRaw['masuk_antrean'] ?? 0),
+            'diproses'      => (int) ($countsRaw['diproses'] ?? 0),
+            'siap_diambil'  => (int) ($countsRaw['siap_diambil'] ?? 0),
+            'dikirim'       => (int) ($countsRaw['dikirim'] ?? 0),
+            'selesai'       => (int) ($countsRaw['selesai'] ?? 0),
+            'batal'         => (int) ($countsRaw['batal'] ?? 0),
         ];
 
         $pesanans = Transaksi::with(['pelanggan', 'user', 'detailTransaksis.produkRoti', 'whatsappLogs'])
@@ -43,11 +45,13 @@ class PesananController extends Controller
                 });
             })
             ->orderByRaw("CASE
-                WHEN status_pesanan = 'diproses' THEN 1
-                WHEN status_pesanan = 'siap_diambil' THEN 2
-                WHEN status_pesanan = 'menunggu_dp' THEN 3
-                WHEN status_pesanan = 'selesai' THEN 4
-                ELSE 5 END")
+                WHEN status_pesanan = 'masuk_antrean' THEN 1
+                WHEN status_pesanan = 'diproses' THEN 2
+                WHEN status_pesanan = 'siap_diambil' THEN 3
+                WHEN status_pesanan = 'dikirim' THEN 4
+                WHEN status_pesanan = 'menunggu_dp' THEN 5
+                WHEN status_pesanan = 'selesai' THEN 6
+                ELSE 7 END")
             ->latest()
             ->paginate(12)
             ->withQueryString();
@@ -67,7 +71,9 @@ class PesananController extends Controller
         OrderStatusService $orderStatusService
     ) {
         $validated = $request->validate([
-            'status_pesanan' => ['required', 'in:diproses,siap_diambil,selesai,batal'],
+            'status_pesanan'   => ['required', 'in:masuk_antrean,diproses,siap_diambil,dikirim,selesai,batal'],
+            'waktu_ambil'      => ['nullable', 'date'],
+            'info_operasional' => ['nullable', 'string', 'max:255'],
         ], [
             'status_pesanan.in' => 'Nilai status pesanan tidak valid.',
         ]);
@@ -76,7 +82,9 @@ class PesananController extends Controller
             $transaksi,
             $validated['status_pesanan'],
             $request->user(),
-            'admin'
+            $request->user()->role,
+            $validated['waktu_ambil'] ?? null,
+            $validated['info_operasional'] ?? null
         );
 
         return back()->with(
@@ -90,11 +98,28 @@ class PesananController extends Controller
         Transaksi $transaksi,
         OrderStatusService $orderStatusService
     ) {
-        $orderStatusService->confirmDpPaid($transaksi, $request->user(), 'admin_manual_verifikasi');
+        $validated = $request->validate([
+            'dapur_ramai'      => ['nullable', 'boolean'],
+            'waktu_ambil'      => ['nullable', 'date'],
+            'info_operasional' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $dapurRamai = $request->boolean('dapur_ramai');
+
+        $trx = $orderStatusService->confirmDpPaid(
+            $transaksi,
+            $request->user(),
+            $request->user()->role.'_manual_verifikasi',
+            $dapurRamai,
+            $validated['waktu_ambil'] ?? null,
+            $validated['info_operasional'] ?? null
+        );
+
+        $tahapLabel = $trx->status_pesanan === 'masuk_antrean' ? 'masuk antrean dapur' : 'diproses';
 
         return back()->with(
             'success',
-            "DP untuk pesanan {$transaksi->nomor_invoice} telah diverifikasi LUNAS. Pesanan masuk tahap diproses."
+            "DP untuk pesanan {$transaksi->nomor_invoice} telah diverifikasi LUNAS. Pesanan {$tahapLabel}."
         );
     }
 

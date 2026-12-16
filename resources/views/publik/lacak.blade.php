@@ -6,9 +6,6 @@
     <title>Lacak Pesanan {{ $transaksi->nomor_invoice }} - Toko Roti MSA</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @if($transaksi->snap_token && $midtransClientKey)
-        <script src="{{ $midtransSnapUrl }}" data-client-key="{{ $midtransClientKey }}"></script>
-    @endif
     <style>body { font-family: 'Inter', Arial, sans-serif; color: #333333; }</style>
 </head>
 <body class="bg-gray-50 min-h-screen py-8 px-4">
@@ -21,7 +18,7 @@
             <h1 class="text-xl font-bold mt-0.5">{{ $transaksi->nomor_invoice }}</h1>
             <p class="text-xs text-[#E2C8B2] mt-1">Atas nama: {{ $transaksi->pelanggan->nama ?? 'Pelanggan' }}</p>
         </div>
-        <x-status-badge :status="$transaksi->status_pesanan" class="bg-white/95" />
+        <x-status-badge :status="$transaksi->status_pesanan" :metode="$transaksi->metode_pengiriman ?? 'ambil_toko'" class="bg-white/95" />
     </div>
 
     @if(session('success'))
@@ -38,74 +35,153 @@
 
     <!-- Blok Pembayaran DP (Hanya tampil jika status masih menunggu_dp) -->
     @if($transaksi->status_pesanan === 'menunggu_dp')
-        <div class="bg-white p-6 rounded-2xl border-2 border-amber-300 shadow-sm space-y-4"
+        <div class="bg-white p-6 rounded-2xl border-2 border-[#1659A7]/30 shadow-sm space-y-5"
              x-data="{
                  deadline: new Date('{{ $transaksi->batas_bayar_dp?->toIso8601String() }}').getTime(),
                  sisaTeks: 'Menghitung...',
                  expired: false,
+                 paid: false,
+                 pollingTimer: null,
                  init() {
                      const tick = () => {
                          const diff = this.deadline - Date.now();
                          if (diff <= 0) {
-                             this.sisaTeks = 'Waktu habis (pesanan akan dibatalkan otomatis)';
+                             this.sisaTeks = 'Waktu pembayaran habis';
                              this.expired = true;
+                             clearInterval(this.pollingTimer);
                              return;
                          }
                          const m = Math.floor(diff / 60000);
                          const s = Math.floor((diff % 60000) / 1000);
-                         this.sisaTeks = `${String(m).padStart(2,'0')} menit ${String(s).padStart(2,'0')} detik`;
+                         this.sisaTeks = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
                      };
                      tick();
                      setInterval(tick, 1000);
+
+                     // Polling real-time setiap 3 detik (ala Shopee / TikTok Shop)
+                     const cekStatus = async () => {
+                         if (this.expired || this.paid) return;
+                         try {
+                             const res = await fetch('{{ route('lacak.cek-status', $transaksi->kode_tracking) }}', {
+                                 headers: { 'Accept': 'application/json' }
+                             });
+                             if (!res.ok) return;
+                             const data = await res.json();
+                             if (data.is_paid && data.redirect_url) {
+                                 this.paid = true;
+                                 clearInterval(this.pollingTimer);
+                                 setTimeout(() => { window.location.href = data.redirect_url; }, 1400);
+                             } else if (data.is_cancelled) {
+                                 clearInterval(this.pollingTimer);
+                                 window.location.reload();
+                             }
+                         } catch (e) {}
+                     };
+                     this.pollingTimer = setInterval(cekStatus, 3000);
                  }
              }">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-                <div>
-                    <h2 class="font-bold text-base text-amber-900">Selesaikan Pembayaran DP</h2>
-                    <p class="text-xs text-gray-500">Pesanan baru akan diproses dapur setelah DP terkonfirmasi.</p>
-                </div>
-                <div class="text-right">
-                    <div class="text-[11px] text-gray-500">Batas Waktu Bayar</div>
-                    <div class="text-sm font-bold text-red-600" x-text="sisaTeks"></div>
-                </div>
-            </div>
 
-            <div class="p-4 rounded-xl bg-amber-50 flex justify-between items-center">
-                <span class="text-sm font-medium text-amber-900">Nominal DP Wajib Dibayar</span>
-                <span class="text-xl font-bold text-[#6B3318]">Rp {{ number_format((float) $transaksi->nominal_dp, 0, ',', '.') }}</span>
-            </div>
-
-            <!-- Opsi A: Pembayaran Otomatis Midtrans Snap (jika tersedia) -->
-            @if($transaksi->snap_token && $midtransClientKey)
-                <button type="button"
-                        x-bind:disabled="expired"
-                        onclick="window.snap.pay('{{ $transaksi->snap_token }}', { onSuccess: () => location.reload(), onPending: () => location.reload() })"
-                        class="w-full py-3 bg-[#6B3318] hover:bg-[#421B11] disabled:bg-gray-300 text-white rounded-xl font-semibold text-sm">
-                    Bayar DP Otomatis (QRIS / Virtual Account)
-                </button>
-            @endif
-
-            <!-- Opsi B: Fallback Transfer Bank Manual + Upload Bukti -->
-            @if($transaksi->status_pembayaran === 'menunggu_verifikasi_dp')
-                <div class="p-4 rounded-xl bg-[#F7ECE1] border border-[#DFC6AD] text-sm text-[#6B3318]">
-                    <strong>Bukti transfer sudah diterima!</strong> Mohon tunggu Admin memverifikasi pembayaran DP Anda.
-                </div>
-            @else
-                <div class="pt-3 border-t border-[#F2E9E0] space-y-3">
-                    <div class="text-xs text-gray-600">
-                        <span class="font-semibold text-[#333333]">Transfer Manual:</span> {{ $rekeningManual }}
+            <!-- Overlay Sukses Otomatis Menutup Layar QRIS -->
+            <template x-if="paid">
+                <div class="py-10 text-center space-y-3">
+                    <div class="w-16 h-16 mx-auto rounded-full bg-[#2F8F64]/15 text-[#2F8F64] flex items-center justify-center text-3xl font-bold">
+                        &#10003;
                     </div>
-                    <form method="POST" action="{{ route('lacak.upload-dp', $transaksi->kode_tracking) }}" enctype="multipart/form-data" class="flex flex-wrap gap-2 items-center">
-                        @csrf
-                        <input type="file" name="bukti_dp" accept="image/*" required class="flex-1 text-xs border border-[#DFD2C5] rounded-lg p-2">
-                        <button type="submit"
-                                x-bind:disabled="expired"
-                                class="px-4 py-2 bg-[#2F8F64] hover:bg-[#257451] disabled:bg-gray-300 text-white rounded-lg text-xs font-semibold">
-                            Unggah Bukti Transfer DP
-                        </button>
-                    </form>
+                    <h2 class="text-xl font-bold text-[#2F8F64]">Pembayaran DP Berhasil Terverifikasi!</h2>
+                    <p class="text-sm text-gray-500">Mengalihkan Anda ke halaman struk &amp; detail transaksi...</p>
                 </div>
-            @endif
+            </template>
+
+            <!-- Layar Pembayaran Aktif (QRIS / Transfer) -->
+            <template x-if="!paid">
+                <div class="space-y-5">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                <h2 class="font-bold text-base text-[#1659A7]">
+                                    {{ $transaksi->metode_pembayaran === 'qris' ? 'Scan atau Simpan QRIS Pembayaran DP' : 'Transfer Bank Pembayaran DP' }}
+                                </h2>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-0.5">Halaman akan otomatis berpindah segera setelah pembayaran diterima.</p>
+                        </div>
+                        <div class="text-right bg-red-50 px-3 py-1.5 rounded-lg border border-red-100">
+                            <div class="text-[10px] uppercase text-red-500 font-semibold">Sisa Waktu</div>
+                            <div class="text-base font-bold text-red-600 font-mono" x-text="sisaTeks"></div>
+                        </div>
+                    </div>
+
+                    <!-- Nominal DP -->
+                    <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-100 flex justify-between items-center">
+                        <div>
+                            <span class="text-xs text-gray-600 block">Nominal DP yang Harus Dibayar</span>
+                            <span class="text-[11px] text-[#1659A7]">Pastikan nominal sesuai persis hingga digit terakhir</span>
+                        </div>
+                        <span class="text-2xl font-bold text-[#1659A7]">Rp {{ number_format((float) $transaksi->nominal_dp, 0, ',', '.') }}</span>
+                    </div>
+
+                    <!-- KARTU QRIS OTOMATIS (Jika metode QRIS & gambar tersedia) -->
+                    @if($transaksi->metode_pembayaran === 'qris' && $transaksi->qris_url)
+                        <div class="flex flex-col items-center text-center space-y-3 py-2">
+                            <div class="p-4 bg-white rounded-2xl border-2 border-gray-200 shadow-sm inline-block">
+                                <img src="{{ $transaksi->qris_url }}"
+                                     alt="QRIS Pembayaran {{ $transaksi->nomor_invoice }}"
+                                     class="w-60 h-60 object-contain mx-auto">
+                            </div>
+                            <div class="flex flex-wrap justify-center gap-2">
+                                <a href="{{ route('lacak.qris-download', $transaksi->kode_tracking) }}"
+                                   class="px-4 py-2 bg-[#1659A7] hover:bg-[#12488a] text-white rounded-lg text-xs font-semibold">
+                                    Simpan / Download Gambar QRIS
+                                </a>
+                                <button type="button" onclick="window.location.reload()"
+                                        class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-[#333333] rounded-lg text-xs font-semibold">
+                                    Cek Status Sekarang
+                                </button>
+                            </div>
+                            <ol class="text-left text-xs text-gray-600 bg-gray-50 p-3.5 rounded-xl border w-full space-y-1 list-decimal list-inside">
+                                <li>Buka aplikasi <strong>DANA, GoPay, OVO, ShopeePay, atau Mobile Banking</strong>.</li>
+                                <li>Pilih menu <strong>Scan QRIS</strong> lalu arahkan kamera ke layar, <em>atau</em> klik <strong>Simpan Gambar QRIS</strong> dan unggah dari galeri di aplikasi DANA.</li>
+                                <li>Selesaikan pembayaran. Jangan tutup halaman ini&mdash;status akan otomatis terverifikasi dalam beberapa detik.</li>
+                            </ol>
+                        </div>
+                    @endif
+
+                    <!-- JALUR UPLOAD SCREENSHOT BUKTI BAYAR (Wajib untuk Transfer Bank / Opsional Klaim Manual Desktop) -->
+                    <div class="pt-4 border-t space-y-3">
+                        @if($transaksi->status_pembayaran === 'menunggu_verifikasi_dp')
+                            <div class="p-4 rounded-xl bg-blue-50 border border-blue-200 text-sm text-[#1659A7]">
+                                <strong>Screenshot bukti pembayaran sudah diterima!</strong> Kasir/Admin sedang memverifikasi. Halaman ini tetap otomatis beralih begitu disetujui.
+                            </div>
+                        @else
+                            <div class="text-xs text-gray-600 space-y-1">
+                                @if($transaksi->metode_pembayaran === 'transfer' || empty($transaksi->qris_url))
+                                    <p class="font-semibold text-[#333333]">Rekening Transfer Bank Resmi:</p>
+                                    <p class="p-2.5 bg-gray-50 border rounded-lg font-mono text-sm text-[#1659A7]">{{ $rekeningManual }}</p>
+                                @else
+                                    <p class="font-medium text-gray-500">Sudah membayar via QRIS / Transfer namun belum terverifikasi otomatis? Unggah screenshot bukti pembayaran Anda di sini:</p>
+                                @endif
+                            </div>
+                            <form method="POST" action="{{ route('lacak.upload-dp', $transaksi->kode_tracking) }}" enctype="multipart/form-data" class="flex flex-wrap gap-2 items-center">
+                                @csrf
+                                <input type="file" name="bukti_dp" accept="image/*" required class="flex-1 text-xs border rounded-lg p-2 bg-white">
+                                <button type="submit" x-bind:disabled="expired"
+                                        class="px-4 py-2 bg-[#2F8F64] hover:bg-[#257451] disabled:bg-gray-300 text-white rounded-lg text-xs font-semibold">
+                                    Kirim Screenshot Bukti
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            </template>
+        </div>
+    @endif
+
+    @if(in_array($transaksi->status_pembayaran, ['dp_lunas', 'lunas'], true))
+        <div class="flex justify-end">
+            <a href="{{ route('lacak.berhasil', $transaksi->kode_tracking) }}"
+               class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1659A7] hover:bg-[#12488a] text-white rounded-xl text-xs font-semibold shadow-sm">
+                Lihat &amp; Cetak Struk Pembayaran
+            </a>
         </div>
     @endif
 
@@ -115,8 +191,19 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
-                <span class="text-gray-500 block">Jadwal Pengambilan</span>
-                <strong class="text-sm text-[#6B3318]">{{ $transaksi->waktu_ambil?->format('d M Y, H:i') }} WIB</strong>
+                <span class="text-gray-500 block">Metode Penerimaan</span>
+                <strong class="text-sm text-[#290F0A]">
+                    {{ ($transaksi->metode_pengiriman ?? 'ambil_toko') === 'diantar' ? 'Diantar Kurir' : 'Ambil Sendiri di Toko' }}
+                </strong>
+                @if(($transaksi->metode_pengiriman ?? 'ambil_toko') === 'diantar' && ($transaksi->alamat_pengiriman || $transaksi->pelanggan?->alamat))
+                    <span class="block text-gray-600 mt-0.5">{{ $transaksi->alamat_pengiriman ?? $transaksi->pelanggan->alamat }}</span>
+                @endif
+            </div>
+            <div>
+                <span class="text-gray-500 block">{{ ($transaksi->metode_pengiriman ?? 'ambil_toko') === 'diantar' ? 'Estimasi Siap / Antar' : 'Estimasi Siap / Jadwal Ambil' }}</span>
+                <strong class="text-sm text-[#6B3318]">
+                    {{ $transaksi->waktu_ambil ? $transaksi->waktu_ambil->format('d M Y, H:i').' WIB' : 'Menunggu konfirmasi kasir' }}
+                </strong>
             </div>
             <div>
                 <span class="text-gray-500 block">Status Pembayaran</span>
@@ -124,6 +211,12 @@
                     {{ str_replace('_', ' ', $transaksi->status_pembayaran) }}
                 </strong>
             </div>
+            @if($transaksi->info_operasional)
+                <div>
+                    <span class="text-gray-500 block">Info Toko / Kurir</span>
+                    <strong class="text-sm text-[#290F0A]">{{ $transaksi->info_operasional }}</strong>
+                </div>
+            @endif
             @if($transaksi->catatan)
                 <div class="sm:col-span-2">
                     <span class="text-gray-500 block">Catatan Pelanggan</span>

@@ -8,16 +8,26 @@ class Transaksi extends Model
 {
     protected $table = 'transaksis';
 
+    public const STATUS_OMZET_SAH = [
+        'masuk_antrean',
+        'diproses',
+        'siap_diambil',
+        'dikirim',
+        'selesai',
+    ];
+
     protected $fillable = [
         'nomor_invoice',
         'kode_tracking',
         'user_id',
         'pelanggan_id',
         'tipe_pesanan',
+        'metode_pengiriman',
         'status_pesanan',
         'metode_pembayaran',
         'waktu_ambil',
         'alamat_pengiriman',
+        'info_operasional',
         'catatan',
         'total_item',
         'total_harga',
@@ -28,6 +38,10 @@ class Transaksi extends Model
         'kembalian',
         'payment_url',
         'snap_token',
+        'qris_url',
+        'qris_string',
+        'midtrans_transaction_id',
+        'dp_paid_at',
         'bukti_dp',
         'batas_bayar_dp',
     ];
@@ -35,6 +49,7 @@ class Transaksi extends Model
     protected $casts = [
         'waktu_ambil' => 'datetime',
         'batas_bayar_dp' => 'datetime',
+        'dp_paid_at' => 'datetime',
         'total_item' => 'integer',
         'total_harga' => 'decimal:2',
         'nominal_dp' => 'decimal:2',

@@ -13,13 +13,13 @@ class DashboardController extends Controller
         $today = now()->toDateString();
 
         $transaksiHariIniQuery = Transaksi::whereDate('created_at', $today)
-            ->whereIn('status_pesanan', ['diproses', 'siap_diambil', 'selesai']);
+            ->whereIn('status_pesanan', Transaksi::STATUS_OMZET_SAH);
 
         $jumlahTransaksiHariIni = (clone $transaksiHariIniQuery)->count();
         $itemTerjualHariIni = (clone $transaksiHariIniQuery)->sum('total_item');
         $totalStokTersedia = ProdukRoti::where('is_tersedia', true)->sum('stok_harian');
-        $pesananPerluDiproses = Transaksi::where('status_pesanan', 'diproses')->count();
-        $pesananSiapDiambil = Transaksi::where('status_pesanan', 'siap_diambil')->count();
+        $pesananPerluDiproses = Transaksi::whereIn('status_pesanan', ['masuk_antrean', 'diproses'])->count();
+        $pesananSiapDiambil = Transaksi::whereIn('status_pesanan', ['siap_diambil', 'dikirim'])->count();
 
         $pesananTerbaru = Transaksi::with('pelanggan')
             ->latest()

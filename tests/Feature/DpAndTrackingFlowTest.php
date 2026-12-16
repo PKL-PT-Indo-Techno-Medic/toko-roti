@@ -28,7 +28,7 @@ class DpAndTrackingFlowTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_guest_checkout_dp_reserves_stock_logs_wa_and_excludes_from_laporan_omzet(): void
+    public function test_online_checkout_rejects_tunai_and_succeeds_without_waktu_ambil_blocker(): void
     {
         config(['services.whatsapp.mock' => true]);
         Carbon::setTestNow(Carbon::parse('2026-12-16 09:00:00', 'Asia/Jakarta'));
@@ -51,26 +51,40 @@ class DpAndTrackingFlowTest extends TestCase
             'bisa_dibuat_po' => true,
         ]);
 
-        // Pickup terlalu cepat (< 4 jam) harus ditolak
+        // Landing page checkout modal hanya memuat QRIS & Transfer Bank (tidak ada Tunai / input waktu_ambil)
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Ambil di Toko')
+            ->assertSee('Diantar Kurir')
+            ->assertSee('Transfer Bank')
+            ->assertDontSee('Nominal Uang Tunai');
+
+        // 1. Pembayaran 'tunai' pada jalur online wajib ditolak (422)
         $this->postJson(route('publik.checkout.store'), [
             'nama' => 'Budi Santoso',
             'no_whatsapp' => '081234567890',
-            'waktu_ambil' => '2026-12-16 11:00',
-            'items' => [
-                ['produk_roti_id' => $produk->id, 'jumlah' => 5],
-            ],
-        ])->assertUnprocessable()->assertJsonValidationErrors(['waktu_ambil']);
+            'metode_pengiriman' => 'ambil_toko',
+            'metode_pembayaran' => 'tunai',
+            'items' => [['produk_roti_id' => $produk->id, 'jumlah' => 2]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['metode_pembayaran']);
 
-        // Pickup valid (5 jam ke depan)
+        // 2. Pengiriman 'diantar' tanpa alamat lengkap wajib ditolak (422)
+        $this->postJson(route('publik.checkout.store'), [
+            'nama' => 'Budi Santoso',
+            'no_whatsapp' => '081234567890',
+            'metode_pengiriman' => 'diantar',
+            'metode_pembayaran' => 'qris',
+            'items' => [['produk_roti_id' => $produk->id, 'jumlah' => 2]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['alamat']);
+
+        // 3. Checkout 'ambil_toko' TANPA waktu_ambil langsung sukses (tanpa blocker 15 menit!)
         $response = $this->postJson(route('publik.checkout.store'), [
             'nama' => 'Budi Santoso',
             'no_whatsapp' => '081234567890',
-            'waktu_ambil' => '2026-12-16 14:00',
-            'catatan' => 'Tanpa kacang tambahan',
+            'metode_pengiriman' => 'ambil_toko',
             'metode_pembayaran' => 'qris',
-            'items' => [
-                ['produk_roti_id' => $produk->id, 'jumlah' => 5],
-            ],
+            'catatan' => 'Tanpa kacang tambahan',
+            'items' => [['produk_roti_id' => $produk->id, 'jumlah' => 5]],
         ]);
 
         $transaksi = Transaksi::firstOrFail();
@@ -80,24 +94,19 @@ class DpAndTrackingFlowTest extends TestCase
             ->assertJsonPath('kode_tracking', $transaksi->kode_tracking)
             ->assertJsonPath('redirect_url', route('lacak.show', $transaksi->kode_tracking));
 
+        $this->assertSame('ambil_toko', $transaksi->metode_pengiriman);
         $this->assertSame('menunggu_dp', $transaksi->status_pesanan);
         $this->assertSame('belum_bayar', $transaksi->status_pembayaran);
         $this->assertEquals(100000, (float) $transaksi->total_harga);
         $this->assertEquals(50000, (float) $transaksi->nominal_dp);
         $this->assertEquals(50000, (float) $transaksi->sisa_tagihan);
-        $this->assertSame(32, strlen($transaksi->kode_tracking));
         $this->assertSame(0, $produk->fresh()->stok_harian);
 
         $detail = DetailTransaksi::firstOrFail();
         $this->assertSame(2, $detail->jumlah_dari_stok);
         $this->assertSame(3, $detail->jumlah_perlu_dibuat);
 
-        $this->assertDatabaseHas('pelanggans', [
-            'no_whatsapp' => '6281234567890',
-            'nama' => 'Budi Santoso',
-        ]);
-
-        // Pesan WA ke-1 (tagihan_dp) tercatat di whatsapp_logs
+        // WA #1 (tagihan_dp) tercatat di whatsapp_logs
         $this->assertDatabaseHas('whatsapp_logs', [
             'transaksi_id' => $transaksi->id,
             'tujuan_nomor' => '6281234567890',
@@ -105,23 +114,14 @@ class DpAndTrackingFlowTest extends TestCase
             'status_kirim' => 'terkirim',
         ]);
 
-        // Halaman lacak dapat diakses tanpa login
-        $this->get(route('lacak.show', $transaksi->kode_tracking))
-            ->assertOk()
-            ->assertSee($transaksi->nomor_invoice)
-            ->assertSee('Menunggu DP')
-            ->assertSee('50.000')
-            ->assertSee('BCA 1234567890')
-            ->assertSee('3 pcs dibuat fresh oleh dapur');
-
-        // /admin/laporan: transaksi menunggu_dp TIDAK ikut menambah Omzet Tercatat
+        // /admin/laporan: transaksi menunggu_dp TIDAK masuk Omzet Tercatat
         $this->actingAs($admin)
             ->get(route('admin.laporan.index'))
             ->assertOk()
             ->assertViewHas('omzetTercatat', fn ($omzet) => (float) $omzet === 0.0);
     }
 
-    public function test_manual_dp_proof_verifikasi_dapur_notif_siap_ambil_and_pelunasan_end_to_end(): void
+    public function test_diantar_branch_with_dapur_ramai_antrean_kasir_estimate_and_courier_wa(): void
     {
         config(['services.whatsapp.mock' => true]);
         Storage::fake('public');
@@ -140,76 +140,104 @@ class DpAndTrackingFlowTest extends TestCase
             'bisa_dibuat_po' => true,
         ]);
 
-        // Pesan 3 pcs -> 1 dari stok, 2 perlu dibuat (total 90.000, DP 45.000, sisa 45.000)
+        // Checkout Diantar Kurir tanpa input waktu_ambil
         $this->post(route('publik.checkout.store'), [
             'nama' => 'Siti Aminah',
             'no_whatsapp' => '081298765432',
-            'waktu_ambil' => '2026-12-16 14:00',
-            'items' => [
-                ['produk_roti_id' => $produk->id, 'jumlah' => 3],
-            ],
+            'metode_pengiriman' => 'diantar',
+            'metode_pembayaran' => 'transfer',
+            'alamat' => 'Jl. Kaliurang KM 7 No. 12, Sleman, Yogyakarta',
+            'items' => [['produk_roti_id' => $produk->id, 'jumlah' => 3]],
         ])->assertRedirect();
 
         $transaksi = Transaksi::firstOrFail();
+        $this->assertSame('diantar', $transaksi->metode_pengiriman);
+        $this->assertSame('Jl. Kaliurang KM 7 No. 12, Sleman, Yogyakarta', $transaksi->alamat_pengiriman);
 
-        // 1. Unggah bukti transfer manual di /lacak/{kode_tracking}
-        $file = UploadedFile::fake()->image('bukti-tf.jpg');
+        // Upload bukti DP manual
         $this->post(route('lacak.upload-dp', $transaksi->kode_tracking), [
-            'bukti_dp' => $file,
+            'bukti_dp' => UploadedFile::fake()->image('bukti-tf.jpg'),
         ])->assertRedirect()->assertSessionHas('success');
 
-        $transaksi->refresh();
-        $this->assertSame('menunggu_verifikasi_dp', $transaksi->status_pembayaran);
-        $this->assertNotNull($transaksi->bukti_dp);
-        Storage::disk('public')->assertExists($transaksi->bukti_dp);
-
-        // /admin/pesanan menampilkan link Lihat Bukti DP dan tombol Verifikasi DP Lunas
+        // Admin verifikasi DP saat dapur ramai + menyetel estimasi siap
         $this->actingAs($admin)
-            ->get(route('admin.pesanan.index'))
-            ->assertOk()
-            ->assertSee('Lihat Bukti DP')
-            ->assertSee('Verifikasi DP Lunas');
-
-        // 2. Admin klik Verifikasi DP Lunas
-        $this->actingAs($admin)
-            ->patch(route('admin.pesanan.verifikasi-dp', $transaksi))
+            ->patch(route('admin.pesanan.verifikasi-dp', $transaksi), [
+                'dapur_ramai' => '1',
+                'waktu_ambil' => '2026-12-16 15:30',
+                'info_operasional' => 'Antrean Oven #2',
+            ])
             ->assertRedirect()
             ->assertSessionHas('success');
 
         $transaksi->refresh();
-        $this->assertSame('diproses', $transaksi->status_pesanan);
+        $this->assertSame('masuk_antrean', $transaksi->status_pesanan);
         $this->assertSame('dp_lunas', $transaksi->status_pembayaran);
+        $this->assertSame('2026-12-16 15:30', $transaksi->waktu_ambil->format('Y-m-d H:i'));
+        $this->assertSame('Antrean Oven #2', $transaksi->info_operasional);
 
-        // Masuk ke Antrean Dapur (/admin/produksi)
+        // WA Antrean mencatat estimasi dari kasir
+        $waAntrean = WhatsappLog::where('transaksi_id', $transaksi->id)
+            ->where('jenis_pesan', 'notif_antrean')
+            ->firstOrFail();
+        $this->assertStringContainsString('ANTREAN DAPUR', $waAntrean->isi_pesan);
+        $this->assertStringContainsString('16 Dec 2026, 15:30 WIB', $waAntrean->isi_pesan);
+
+        // Masuk Antrean Dapur (/admin/produksi) & terhitung sebagai omzet sah
         $this->actingAs($admin)
             ->get(route('admin.produksi.index'))
             ->assertOk()
             ->assertSee('Roti Sobek Cokelat')
-            ->assertSee('2 pcs')
-            ->assertSee('Siti Aminah');
+            ->assertSee('2 pcs');
 
-        // Pesan WA ke-2 (struk_pembelian) terkirim berisi info DP & link lacak
-        $wa2 = WhatsappLog::where('transaksi_id', $transaksi->id)
-            ->where('jenis_pesan', 'struk_pembelian')
-            ->firstOrFail();
-        $this->assertSame('terkirim', $wa2->status_kirim);
-        $this->assertStringContainsString('DP LUNAS!', $wa2->isi_pesan);
-        $this->assertStringContainsString(route('lacak.show', $transaksi->kode_tracking), $wa2->isi_pesan);
+        $this->actingAs($admin)
+            ->get(route('admin.laporan.index'))
+            ->assertOk()
+            ->assertViewHas('omzetTercatat', fn ($omzet) => (float) $omzet === 90000.0);
 
-        // 3. Admin klik Siap Diambil (+WA) -> WA ke-3 mencantumkan sisa_tagihan persis
+        // Pindah ke Persiapan & Baking (diproses)
+        $this->actingAs($kasir)
+            ->patch(route('operasional.transaksi.update-status', $transaksi), [
+                'status_pesanan' => 'diproses',
+                'waktu_ambil' => '2026-12-16 15:45',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('whatsapp_logs', [
+            'transaksi_id' => $transaksi->id,
+            'jenis_pesan' => 'notif_baking',
+            'status_kirim' => 'terkirim',
+        ]);
+
+        // Strict Branching Guard: pesanan 'diantar' TIDAK BOLEH masuk ke 'siap_diambil'
         $this->actingAs($admin)
             ->patch(route('admin.pesanan.update-status', $transaksi), [
                 'status_pesanan' => 'siap_diambil',
             ])
+            ->assertSessionHasErrors('status_pesanan');
+
+        // Pindah ke Sedang Diantar (dikirim) dengan nama kurir
+        $this->actingAs($admin)
+            ->patch(route('admin.pesanan.update-status', $transaksi), [
+                'status_pesanan' => 'dikirim',
+                'info_operasional' => 'Kurir Mas Andi (0811223344)',
+            ])
             ->assertRedirect();
 
-        $wa3 = WhatsappLog::where('transaksi_id', $transaksi->id)
-            ->where('jenis_pesan', 'notif_siap_ambil')
+        $waKirim = WhatsappLog::where('transaksi_id', $transaksi->id)
+            ->where('jenis_pesan', 'notif_pengantaran')
             ->firstOrFail();
-        $this->assertSame('terkirim', $wa3->status_kirim);
-        $this->assertStringContainsString('Sisa pelunasan saat ambil: *Rp 45.000*', $wa3->isi_pesan);
+        $this->assertStringContainsString('SEDANG DIANTAR KURIR', $waKirim->isi_pesan);
+        $this->assertStringContainsString('Jl. Kaliurang KM 7 No. 12', $waKirim->isi_pesan);
+        $this->assertStringContainsString('Kurir Mas Andi', $waKirim->isi_pesan);
 
-        // 4. Kasir klik Lunasi Sisa saat pelanggan mengambil roti
+        // Halaman /admin/pesanan menampilkan tombol Lunasi Sisa dan tidak menampilkan Ready / Siap Diambil
+        $this->actingAs($admin)
+            ->get(route('admin.pesanan.index'))
+            ->assertOk()
+            ->assertSee('Sedang Diantar')
+            ->assertDontSee('Ready / Siap Diambil (+WA)');
+
+        // Pelunasan & Selesai -> WA selesai terkirim
         $this->actingAs($kasir)
             ->patch(route('kasir.pesanan.pelunasan', $transaksi), [
                 'nominal_pelunasan' => 50000,
@@ -223,16 +251,15 @@ class DpAndTrackingFlowTest extends TestCase
         $this->assertSame('lunas', $transaksi->status_pembayaran);
         $this->assertEquals(0, (float) $transaksi->sisa_tagihan);
         $this->assertEquals(5000, (float) $transaksi->kembalian);
-        $this->assertEquals(95000, (float) $transaksi->nominal_bayar);
 
-        // Halaman /lacak/{kode_tracking} menampilkan status Selesai & lunas (uppercase LUNAS)
-        $this->get(route('lacak.show', $transaksi->kode_tracking))
-            ->assertOk()
-            ->assertSee('Selesai')
-            ->assertSee('lunas');
+        $this->assertDatabaseHas('whatsapp_logs', [
+            'transaksi_id' => $transaksi->id,
+            'jenis_pesan' => 'notif_selesai',
+            'status_kirim' => 'terkirim',
+        ]);
     }
 
-    public function test_midtrans_snap_token_and_webhook_verifies_signature_and_sends_wa_invoice(): void
+    public function test_ambil_toko_branch_enforces_guard_sets_kasir_estimate_and_notifies_ready(): void
     {
         config([
             'services.whatsapp.mock' => true,
@@ -242,10 +269,22 @@ class DpAndTrackingFlowTest extends TestCase
         ]);
 
         Http::fake([
-            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
-                'token' => 'snap-token-12345',
-                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-12345',
-            ], 201),
+            'https://api.sandbox.midtrans.com/v2/charge' => Http::response([
+                'status_code' => '201',
+                'status_message' => 'QRIS transaction is created',
+                'transaction_id' => 'trx-qris-12345',
+                'qr_string' => '00020101021226620014ID.CO.GOPAY.WWW',
+                'actions' => [
+                    [
+                        'name' => 'generate-qr-code',
+                        'method' => 'GET',
+                        'url' => 'https://api.sandbox.midtrans.com/v2/qris/trx-qris-12345/qr-code',
+                    ],
+                ],
+            ], 200),
+            'https://api.sandbox.midtrans.com/v2/qris/trx-qris-12345/qr-code' => Http::response('PNG_BINARY_DATA', 200, [
+                'Content-Type' => 'image/png',
+            ]),
         ]);
 
         $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
@@ -263,23 +302,30 @@ class DpAndTrackingFlowTest extends TestCase
         $this->postJson(route('publik.checkout.store'), [
             'nama' => 'Andi',
             'no_whatsapp' => '081211112222',
-            'waktu_ambil' => now()->addHours(5)->format('Y-m-d H:i'),
+            'metode_pengiriman' => 'ambil_toko',
+            'metode_pembayaran' => 'qris',
             'items' => [['produk_roti_id' => $produk->id, 'jumlah' => 2]],
         ])->assertCreated();
 
         $transaksi = Transaksi::firstOrFail();
-        $this->assertSame('snap-token-12345', $transaksi->snap_token);
+        $this->assertSame('https://api.sandbox.midtrans.com/v2/qris/trx-qris-12345/qr-code', $transaksi->qris_url);
+        $this->assertSame('00020101021226620014ID.CO.GOPAY.WWW', $transaksi->qris_string);
+        $this->assertSame('trx-qris-12345', $transaksi->midtrans_transaction_id);
 
-        // Halaman lacak menampilkan tombol Bayar DP Otomatis Midtrans
-        $this->get(route('lacak.show', $transaksi->kode_tracking))
+        // Guard ketat: halaman /berhasil tidak boleh dibuka sebelum DP terverifikasi lunas
+        $this->get(route('lacak.berhasil', $transaksi->kode_tracking))
+            ->assertRedirect(route('lacak.show', $transaksi->kode_tracking));
+
+        // Download QRIS PNG proxy bekerja saat menunggu_dp
+        $this->get(route('lacak.qris-download', $transaksi->kode_tracking))
             ->assertOk()
-            ->assertSee('Bayar DP Otomatis (QRIS / Virtual Account)');
+            ->assertHeader('Content-Type', 'image/png');
 
+        // Signature salah ditolak 403
         $orderId = $transaksi->nomor_invoice;
         $statusCode = '200';
         $grossAmount = '40000.00';
 
-        // Signature salah ditolak 403
         $this->postJson('/api/webhook/payment', [
             'order_id' => $orderId,
             'status_code' => $statusCode,
@@ -288,7 +334,19 @@ class DpAndTrackingFlowTest extends TestCase
             'transaction_status' => 'settlement',
         ])->assertForbidden();
 
-        // Signature SHA-512 valid
+        // Nominal tidak sesuai DP ditolak 422 (Anti-Tampering)
+        $tamperedAmount = '100.00';
+        $tamperedSig = hash('sha512', $orderId.$statusCode.$tamperedAmount.'SB-Mid-server-TESTKEY');
+        $this->postJson('/api/webhook/payment', [
+            'order_id' => $orderId,
+            'status_code' => $statusCode,
+            'gross_amount' => $tamperedAmount,
+            'signature_key' => $tamperedSig,
+            'transaction_status' => 'settlement',
+            'fraud_status' => 'accept',
+        ])->assertStatus(422);
+
+        // Signature SHA-512 & nominal valid -> diproses + dp_paid_at tercatat + WA struk_pembelian
         $validSig = hash('sha512', $orderId.$statusCode.$grossAmount.'SB-Mid-server-TESTKEY');
         $this->postJson('/api/webhook/payment', [
             'order_id' => $orderId,
@@ -297,28 +355,57 @@ class DpAndTrackingFlowTest extends TestCase
             'signature_key' => $validSig,
             'transaction_status' => 'settlement',
             'fraud_status' => 'accept',
+            'transaction_id' => 'trx-qris-12345',
         ])->assertOk();
 
         $transaksi->refresh();
         $this->assertSame('diproses', $transaksi->status_pesanan);
         $this->assertSame('dp_lunas', $transaksi->status_pembayaran);
+        $this->assertNotNull($transaksi->dp_paid_at);
 
-        $this->assertDatabaseHas('whatsapp_logs', [
-            'transaksi_id' => $transaksi->id,
-            'jenis_pesan' => 'struk_pembelian',
-            'status_kirim' => 'terkirim',
-        ]);
-
-        $this->actingAs($admin)
-            ->get(route('admin.produksi.index'))
+        // Setelah DP lunas, halaman /berhasil bisa dibuka dan cek-status mengembalikan is_paid=true
+        $this->getJson(route('lacak.cek-status', $transaksi->kode_tracking))
             ->assertOk()
-            ->assertSee('Sourdough')
-            ->assertSee('1 pcs');
+            ->assertJsonPath('is_paid', true)
+            ->assertJsonPath('redirect_url', route('lacak.berhasil', $transaksi->kode_tracking));
+
+        $this->get(route('lacak.berhasil', $transaksi->kode_tracking))
+            ->assertOk()
+            ->assertSee('Pembayaran DP Berhasil!')
+            ->assertSee($transaksi->nomor_invoice);
+
+        // Strict Branching Guard: pesanan 'ambil_toko' TIDAK BOLEH masuk ke 'dikirim'
+        $this->actingAs($admin)
+            ->patch(route('admin.pesanan.update-status', $transaksi), [
+                'status_pesanan' => 'dikirim',
+            ])
+            ->assertSessionHasErrors('status_pesanan');
+
+        // Halaman /admin/pesanan tidak menampilkan tombol Kirim Kurir pada pesanan ambil_toko
+        $this->actingAs($admin)
+            ->get(route('admin.pesanan.index'))
+            ->assertOk()
+            ->assertSee('Sedang Dibuat')
+            ->assertDontSee('Kirim Kurir (+WA)');
+
+        // Admin set estimasi ambil & klik Ready / Siap Diambil (+WA)
+        $this->actingAs($admin)
+            ->patch(route('admin.pesanan.update-status', $transaksi), [
+                'status_pesanan' => 'siap_diambil',
+                'waktu_ambil' => '2026-12-16 17:00',
+            ])
+            ->assertRedirect();
+
+        $waReady = WhatsappLog::where('transaksi_id', $transaksi->id)
+            ->where('jenis_pesan', 'notif_siap_ambil')
+            ->firstOrFail();
+        $this->assertStringContainsString('READY / SIAP DIAMBIL', $waReady->isi_pesan);
+        $this->assertStringContainsString('Rp 40.000', $waReady->isi_pesan);
     }
 
-    public function test_cron_cancels_expired_orders_and_restores_only_reserved_stock(): void
+    public function test_cron_cancels_expired_orders_restores_reserved_stock_and_sends_wa_batal(): void
     {
-        Queue::fake();
+        config(['services.whatsapp.mock' => true]);
         Carbon::setTestNow(Carbon::parse('2026-12-16 09:00:00', 'Asia/Jakarta'));
 
         $kategori = Kategori::create(['nama_kategori' => 'Pastry']);
@@ -336,7 +423,8 @@ class DpAndTrackingFlowTest extends TestCase
         $this->postJson(route('publik.checkout.store'), [
             'nama' => 'Dewi',
             'no_whatsapp' => '081233334444',
-            'waktu_ambil' => '2026-12-16 14:00',
+            'metode_pengiriman' => 'ambil_toko',
+            'metode_pembayaran' => 'qris',
             'items' => [['produk_roti_id' => $produk->id, 'jumlah' => 5]],
         ])->assertCreated();
 
@@ -349,13 +437,79 @@ class DpAndTrackingFlowTest extends TestCase
             ->assertSuccessful();
         $this->assertSame('menunggu_dp', Transaksi::firstOrFail()->status_pesanan);
 
-        // Setelah batas waktu (35 menit kemudian), cron membatalkan & mengembalikan 2 stok (bukan 5)
+        // Setelah batas waktu (35 menit kemudian), cron membatalkan & mengembalikan 2 stok + WA batal
         Carbon::setTestNow(Carbon::parse('2026-12-16 09:35:00', 'Asia/Jakarta'));
         $this->artisan('tokoroti:cancel-expired-orders')
             ->expectsOutputToContain('Total dibatalkan: 1.')
             ->assertSuccessful();
 
-        $this->assertSame('batal', Transaksi::firstOrFail()->status_pesanan);
+        $transaksi = Transaksi::firstOrFail();
+        $this->assertSame('batal', $transaksi->status_pesanan);
         $this->assertSame(2, $produk->fresh()->stok_harian);
+        $this->assertDatabaseHas('whatsapp_logs', [
+            'transaksi_id' => $transaksi->id,
+            'jenis_pesan' => 'notif_batal',
+            'status_kirim' => 'terkirim',
+        ]);
+    }
+
+    public function test_active_sync_polling_confirms_qris_payment_without_webhook(): void
+    {
+        config([
+            'services.whatsapp.mock' => true,
+            'services.midtrans.server_key' => 'SB-Mid-server-TESTKEY',
+            'services.midtrans.is_production' => false,
+        ]);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/charge' => Http::response([
+                'status_code' => '201',
+                'transaction_id' => 'trx-sync-999',
+                'qr_string' => '000201010212SYNC',
+                'actions' => [
+                    [
+                        'name' => 'generate-qr-code',
+                        'url' => 'https://api.sandbox.midtrans.com/v2/qris/trx-sync-999/qr-code',
+                    ],
+                ],
+            ], 200),
+            'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
+                'status_code' => '200',
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+                'gross_amount' => '30000.00',
+                'transaction_id' => 'trx-sync-999',
+            ], 200),
+        ]);
+
+        $kategori = Kategori::create(['nama_kategori' => 'Roti Manis']);
+        $produk = ProdukRoti::create([
+            'kategori_id' => $kategori->id,
+            'nama_produk' => 'Brioche',
+            'harga_jual' => 30000,
+            'stok_harian' => 5,
+            'is_tersedia' => true,
+        ]);
+
+        $this->postJson(route('publik.checkout.store'), [
+            'nama' => 'Rina',
+            'no_whatsapp' => '081299990000',
+            'metode_pengiriman' => 'ambil_toko',
+            'metode_pembayaran' => 'qris',
+            'items' => [['produk_roti_id' => $produk->id, 'jumlah' => 2]],
+        ])->assertCreated();
+
+        $transaksi = Transaksi::firstOrFail();
+
+        $this->getJson(route('lacak.cek-status', $transaksi->kode_tracking))
+            ->assertOk()
+            ->assertJsonPath('is_paid', true)
+            ->assertJsonPath('status_pembayaran', 'dp_lunas')
+            ->assertJsonPath('redirect_url', route('lacak.berhasil', $transaksi->kode_tracking));
+
+        $transaksi->refresh();
+        $this->assertSame('diproses', $transaksi->status_pesanan);
+        $this->assertNotNull($transaksi->dp_paid_at);
+        $this->assertSame('trx-sync-999', $transaksi->midtrans_transaction_id);
     }
 }

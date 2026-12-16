@@ -110,67 +110,47 @@
                         <p x-show="checkoutErrors.no_whatsapp" class="mt-1 text-[13px] text-[#c62828]" x-text="checkoutErrors.no_whatsapp"></p>
                     </div>
 
-                    <!-- Tipe Pesanan (Ambil di Toko vs Kurir) -->
+                    <!-- Metode Penerimaan (Ambil di Toko vs Diantar Kurir) -->
                     <div>
                         <span class="block text-[14px] font-semibold text-black mb-2">
-                            Tipe Pesanan <span class="text-[#ea3d2c]">*</span>
+                            Metode Penerimaan <span class="text-[#ea3d2c]">*</span>
                         </span>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <button
                                 type="button"
-                                @click="checkoutForm.tipe_pesanan = 'preorder'"
+                                @click="checkoutForm.metode_pengiriman = 'ambil_toko'"
                                 class="min-h-[54px] px-4 py-3 rounded-[14px] border text-left transition-colors cursor-pointer"
-                                :class="checkoutForm.tipe_pesanan === 'preorder' ? 'bg-[#421b11] text-white border-[#421b11]' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec]'"
+                                :class="checkoutForm.metode_pengiriman === 'ambil_toko' ? 'bg-[#421b11] text-white border-[#421b11]' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec]'"
                             >
-                                <span class="block text-[15px] font-semibold">Ambil di Toko / Pre-order</span>
-                                <span class="block text-[12px] opacity-80">Pilih jadwal pengambilan roti</span>
+                                <span class="block text-[15px] font-semibold">Ambil di Toko</span>
+                                <span class="block text-[12px] opacity-80">Jadwal siap dikonfirmasi kasir via WA</span>
                             </button>
                             <button
                                 type="button"
-                                @click="checkoutForm.tipe_pesanan = 'kurir'"
-                                :disabled="maxEstimasiJam() > 0"
-                                class="min-h-[54px] px-4 py-3 rounded-[14px] border text-left transition-colors"
-                                :class="maxEstimasiJam() > 0
-                                    ? 'bg-[#eeeeec] text-[#545454] border-black/10 opacity-60 cursor-not-allowed'
-                                    : (checkoutForm.tipe_pesanan === 'kurir' ? 'bg-[#421b11] text-white border-[#421b11] cursor-pointer' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec] cursor-pointer')"
+                                @click="checkoutForm.metode_pengiriman = 'diantar'"
+                                class="min-h-[54px] px-4 py-3 rounded-[14px] border text-left transition-colors cursor-pointer"
+                                :class="checkoutForm.metode_pengiriman === 'diantar' ? 'bg-[#421b11] text-white border-[#421b11]' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec]'"
                             >
-                                <span class="block text-[15px] font-semibold">Antar Kurir</span>
-                                <span class="block text-[12px] opacity-80" x-text="maxEstimasiJam() > 0 ? 'Khusus item ready stock' : 'Kirim ke alamat pelanggan'"></span>
+                                <span class="block text-[15px] font-semibold">Diantar Kurir</span>
+                                <span class="block text-[12px] opacity-80">Kirim langsung ke alamat Anda</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Info Estimasi Otomatis & Conditional Field: Waktu Ambil (Pre-order) -->
-                    <div x-show="checkoutForm.tipe_pesanan === 'preorder' || maxEstimasiJam() > 0" class="space-y-2.5">
+                    <!-- Info Estimasi Ramah (Tanpa Blocker Input Tanggal/Jam) -->
+                    <div class="p-3.5 rounded-[12px] bg-[#F7ECE1] border border-[#DFC6AD] text-[#421B11] text-[13px] space-y-1">
+                        <p>
+                            Estimasi siap/pengantaran akan langsung dikonfirmasi oleh Kasir kami melalui WhatsApp setelah pesanan dibuat.
+                        </p>
                         <template x-if="maxEstimasiJam() > 0">
-                            <div class="p-3.5 rounded-[12px] bg-amber-50 border border-amber-200 text-amber-900 text-[13px]">
-                                <strong>Info Pembuatan:</strong> Keranjang Anda memuat roti yang perlu dibuat terlebih dahulu
-                                (estimasi terlama <strong x-text="maxEstimasiJam()"></strong> jam).
-                                Waktu pengambilan paling cepat: <strong x-text="minWaktuAmbil().replace('T', ' ')"></strong>.
-                            </div>
-                        </template>
-
-                        <div>
-                            <label for="co-waktu" class="block text-[14px] font-semibold text-black mb-1.5">
-                                Waktu Pengambilan <span class="text-[#ea3d2c]">*</span>
-                            </label>
-                            <input
-                                id="co-waktu"
-                                type="datetime-local"
-                                :min="minWaktuAmbil()"
-                                x-model="checkoutForm.waktu_ambil"
-                                class="w-full min-h-[46px] px-4 rounded-[12px] bg-[#f8f8f8] border text-[15px] text-black focus:bg-white transition-colors"
-                                :class="checkoutErrors.waktu_ambil ? 'border-[#c62828]' : 'border-black/15 focus:border-[#421b11]'"
-                            >
-                            <p class="text-[12px] text-[#545454] mt-1">
-                                Jam operasional pengambilan toko: <span x-text="storeSettings.jam_buka"></span> &ndash; <span x-text="storeSettings.jam_tutup"></span> WIB.
+                            <p class="text-[12px] text-[#7A553E]">
+                                <strong>Catatan Dapur:</strong> Keranjang Anda memuat item dibuat segar (estimasi awal sekitar <strong x-text="maxEstimasiJam()"></strong> jam).
                             </p>
-                            <p x-show="checkoutErrors.waktu_ambil" class="mt-1 text-[13px] text-[#c62828]" x-text="checkoutErrors.waktu_ambil"></p>
-                        </div>
+                        </template>
                     </div>
 
-                    <!-- Conditional Field: Alamat Pengiriman (Kurir) -->
-                    <div x-show="checkoutForm.tipe_pesanan === 'kurir'" x-cloak>
+                    <!-- Conditional Field: Alamat Pengiriman (Khusus Diantar Kurir) -->
+                    <div x-show="checkoutForm.metode_pengiriman === 'diantar'" x-cloak>
                         <label for="co-alamat" class="block text-[14px] font-semibold text-black mb-1.5">
                             Alamat Pengiriman Lengkap <span class="text-[#ea3d2c]">*</span>
                         </label>
@@ -185,20 +165,12 @@
                         <p x-show="checkoutErrors.alamat" class="mt-1 text-[13px] text-[#c62828]" x-text="checkoutErrors.alamat"></p>
                     </div>
 
-                    <!-- Metode Pembayaran (SKPL REQ-5.1: Tunai, QRIS, Transfer) -->
+                    <!-- Metode Pembayaran Online (Hanya QRIS & Transfer Bank) -->
                     <div>
                         <span class="block text-[14px] font-semibold text-black mb-2">
-                            Metode Pembayaran <span class="text-[#ea3d2c]">*</span>
+                            Metode Pembayaran DP <span class="text-[#ea3d2c]">*</span>
                         </span>
-                        <div class="grid grid-cols-3 gap-2.5">
-                            <button
-                                type="button"
-                                @click="onPaymentMethodChange('tunai')"
-                                class="min-h-[46px] px-3 rounded-[12px] border text-[14px] font-semibold transition-colors cursor-pointer"
-                                :class="checkoutForm.metode_pembayaran === 'tunai' ? 'bg-[#f85322] text-white border-[#f85322]' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec]'"
-                            >
-                                Tunai
-                            </button>
+                        <div class="grid grid-cols-2 gap-2.5">
                             <button
                                 type="button"
                                 @click="onPaymentMethodChange('qris')"
@@ -213,37 +185,12 @@
                                 class="min-h-[46px] px-3 rounded-[12px] border text-[14px] font-semibold transition-colors cursor-pointer"
                                 :class="checkoutForm.metode_pembayaran === 'transfer' ? 'bg-[#f85322] text-white border-[#f85322]' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec]'"
                             >
-                                Transfer
+                                Transfer Bank
                             </button>
                         </div>
 
-                        <!-- Nominal & Kembalian Simulation (REQ-5.2 & REQ-5.3) -->
-                        <div x-show="checkoutForm.metode_pembayaran === 'tunai'" class="mt-3 p-3.5 rounded-[12px] bg-[#f8f8f8] border border-black/10 space-y-2.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="co-nominal" class="text-[13px] font-semibold text-black">Nominal Uang Tunai (Simulasi)</label>
-                                <div class="flex gap-1.5">
-                                    <button type="button" @click="setCashPreset(cartTotalPrice)" class="px-2.5 py-1 rounded-full bg-white border border-black/15 text-[12px] font-medium hover:bg-[#eeeeec] cursor-pointer">Uang Pas</button>
-                                    <button type="button" @click="setCashPreset(Math.ceil((cartTotalPrice + 1) / 50000) * 50000)" class="px-2.5 py-1 rounded-full bg-white border border-black/15 text-[12px] font-medium hover:bg-[#eeeeec] cursor-pointer">Bulatkan 50rb</button>
-                                </div>
-                            </div>
-                            <input
-                                id="co-nominal"
-                                type="number"
-                                min="0"
-                                step="1000"
-                                x-model="checkoutForm.nominal_bayar"
-                                class="w-full min-h-[44px] px-3.5 rounded-[10px] bg-white border text-[15px] tabular-nums"
-                                :class="checkoutErrors.nominal_bayar ? 'border-[#c62828]' : 'border-black/15'"
-                            >
-                            <p class="text-[13px] text-[#545454] flex justify-between">
-                                <span>Estimasi Kembalian:</span>
-                                <strong class="text-black tabular-nums" x-text="formatPrice(computedKembalian)"></strong>
-                            </p>
-                            <p x-show="checkoutErrors.nominal_bayar" class="text-[13px] text-[#c62828]" x-text="checkoutErrors.nominal_bayar"></p>
-                        </div>
-
-                        <p x-show="checkoutForm.metode_pembayaran !== 'tunai'" class="mt-2 text-[12px] text-[#545454]">
-                            Pembayaran <strong class="uppercase" x-text="checkoutForm.metode_pembayaran"></strong> dicatat tepat sesuai total tagihan (kembalian Rp 0).
+                        <p class="mt-2 text-[12px] text-[#545454]">
+                            Pembayaran online menggunakan <strong class="uppercase" x-text="checkoutForm.metode_pembayaran === 'qris' ? 'QRIS' : 'Transfer Bank'"></strong> untuk DP. Sisa tagihan dapat dilunasi saat pengambilan/pengantaran.
                         </p>
                     </div>
 

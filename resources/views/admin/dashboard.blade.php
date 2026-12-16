@@ -74,7 +74,7 @@
                             <td class="px-4 py-3 font-medium text-[#290F0A]">{{ $trx->nomor_invoice }}</td>
                             <td class="px-4 py-3 text-[#545454]">{{ $trx->pelanggan->nama ?? 'Umum' }}</td>
                             <td class="px-4 py-3">
-                                <x-status-badge :status="$trx->status_pesanan" />
+                                <x-status-badge :status="$trx->status_pesanan" :metode="$trx->metode_pengiriman ?? 'ambil_toko'" />
                             </td>
                             <td class="px-4 py-3 font-medium">Rp {{ number_format($trx->total_harga, 0, ',', '.') }}</td>
                             <td class="px-4 py-3">

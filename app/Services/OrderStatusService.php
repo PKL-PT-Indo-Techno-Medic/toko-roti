@@ -7,33 +7,51 @@ use App\Models\ProdukRoti;
 use App\Models\Transaksi;
 use App\Models\User;
 use App\Models\WhatsappLog;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class OrderStatusService
 {
-    private const ALLOWED_TRANSITIONS = [
-        'menunggu_dp'  => ['diproses', 'batal'],
-        'diproses'     => ['siap_diambil', 'selesai', 'batal'],
-        'siap_diambil' => ['selesai', 'batal'],
-        'selesai'      => [],
-        'batal'        => [],
-    ];
+    /**
+     * Aturan Transisi Status Bercabang sesuai metode_pengiriman.
+     */
+    public static function nextAllowedStatuses(string $currentStatus, string $metodePengiriman = 'ambil_toko'): array
+    {
+        $isDiantar = $metodePengiriman === 'diantar';
 
+        return match ($currentStatus) {
+            'menunggu_dp'   => ['masuk_antrean', 'diproses', 'batal'],
+            'masuk_antrean' => ['diproses', 'batal'],
+            'diproses'      => $isDiantar
+                ? ['dikirim', 'selesai', 'batal']
+                : ['siap_diambil', 'selesai', 'batal'],
+            'siap_diambil'  => ['selesai', 'batal'],
+            'dikirim'       => ['selesai', 'batal'],
+            default         => [], // selesai & batal bersifat final
+        };
+    }
+
+    /**
+     * Mengubah status pesanan + opsional menyetel estimasi waktu_ambil & info_operasional oleh Kasir.
+     */
     public function updateStatus(
         Transaksi $transaksi,
         string $statusBaru,
         ?User $actor = null,
-        string $konteks = 'admin'
+        string $konteks = 'admin',
+        ?string $waktuAmbilKasir = null,
+        ?string $infoOperasional = null
     ): Transaksi {
-        return DB::transaction(function () use ($transaksi, $statusBaru, $actor, $konteks) {
+        return DB::transaction(function () use ($transaksi, $statusBaru, $actor, $konteks, $waktuAmbilKasir, $infoOperasional) {
             $lockedTrx = Transaksi::with(['detailTransaksis', 'pelanggan'])
                 ->where('id', $transaksi->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             $statusLama = $lockedTrx->status_pesanan;
+            $metode = $lockedTrx->metode_pengiriman ?? 'ambil_toko';
 
             if ($statusLama === $statusBaru) {
                 throw ValidationException::withMessages([
@@ -41,14 +59,14 @@ class OrderStatusService
                 ]);
             }
 
-            $allowed = self::ALLOWED_TRANSITIONS[$statusLama] ?? [];
+            $allowed = self::nextAllowedStatuses($statusLama, $metode);
             if (! in_array($statusBaru, $allowed, true)) {
                 throw ValidationException::withMessages([
-                    'status_pesanan' => "Perubahan status dari '{$statusLama}' ke '{$statusBaru}' tidak diizinkan.",
+                    'status_pesanan' => "Transisi dari '{$statusLama}' ke '{$statusBaru}' tidak valid untuk metode '{$metode}'.",
                 ]);
             }
 
-            // Kembalikan HANYA jumlah_dari_stok saat pesanan dibatalkan (anti stok hantu)
+            // Kembalikan HANYA porsi stok etalase saat batal
             if ($statusBaru === 'batal') {
                 foreach ($lockedTrx->detailTransaksis as $detail) {
                     $produk = ProdukRoti::withTrashed()
@@ -70,112 +88,97 @@ class OrderStatusService
                 }
             }
 
+            // Kasir/Admin dapat menetapkan atau memperbarui estimasi waktu selesai / ambil
+            if (! empty($waktuAmbilKasir)) {
+                $lockedTrx->waktu_ambil = Carbon::parse($waktuAmbilKasir);
+            }
+
+            if ($infoOperasional !== null && trim($infoOperasional) !== '') {
+                $lockedTrx->info_operasional = trim($infoOperasional);
+            }
+
             $lockedTrx->status_pesanan = $statusBaru;
             $lockedTrx->save();
 
-            Log::info('Perubahan status pesanan berhasil', [
-                'transaksi_id'  => $lockedTrx->id,
-                'nomor_invoice' => $lockedTrx->nomor_invoice,
-                'dari_status'   => $statusLama,
-                'ke_status'     => $statusBaru,
-                'actor_id'      => $actor?->id,
-                'actor_name'    => $actor?->name ?? 'SISTEM',
-                'actor_role'    => $actor?->role ?? 'system',
-                'konteks_rute'  => $konteks,
+            Log::info('Status pesanan diperbarui', [
+                'transaksi_id'      => $lockedTrx->id,
+                'nomor_invoice'     => $lockedTrx->nomor_invoice,
+                'metode_pengiriman' => $metode,
+                'dari_status'       => $statusLama,
+                'ke_status'         => $statusBaru,
+                'waktu_ambil'       => $lockedTrx->waktu_ambil?->toDateTimeString(),
+                'actor'             => $actor?->name ?? 'SISTEM',
+                'konteks'           => $konteks,
             ]);
 
-            // Pesan WA ke-3: Notifikasi Siap Diambil + Pengingat Sisa Tagihan Pelunasan
-            if ($statusBaru === 'siap_diambil' && ! empty($lockedTrx->pelanggan?->no_whatsapp)) {
-                $nama = $lockedTrx->pelanggan->nama ?? 'Pelanggan';
-                $nomorWa = $lockedTrx->pelanggan->no_whatsapp;
-                $invoice = $lockedTrx->nomor_invoice;
-                $sisa = (float) $lockedTrx->sisa_tagihan;
-                $linkLacak = $lockedTrx->kode_tracking
-                    ? route('lacak.show', $lockedTrx->kode_tracking)
-                    : url('/');
-
-                $barisTagihan = $sisa > 0
-                    ? "\nSisa pelunasan saat ambil: *Rp ".number_format($sisa, 0, ',', '.')."*"
-                    : "\nStatus Pembayaran: *LUNAS*";
-
-                $pesan = "Halo {$nama},\n"
-                    ."Pesanan roti Anda *{$invoice}* sudah *SIAP DIAMBIL* di Toko Roti Makmur Sejahtera Abadi."
-                    .$barisTagihan
-                    ."\nDetail pesanan: {$linkLacak}\n"
-                    ."Terima kasih telah berbelanja!";
-
-                $this->queueWhatsApp($lockedTrx, $nomorWa, 'notif_siap_ambil', $pesan);
-            }
+            // Kirim notifikasi WhatsApp otomatis lewat Fonnte setelah commit DB
+            $this->dispatchStatusWhatsApp($lockedTrx, $statusBaru);
 
             return $lockedTrx;
         });
     }
 
     /**
-     * Konfirmasi DP Lunas (dipanggil otomatis oleh Webhook Midtrans atau manual oleh Admin).
-     * Idempoten: aman jika webhook Midtrans masuk dua kali.
+     * Konfirmasi DP Lunas -> langsung masuk 'masuk_antrean' (jika ramai) atau 'diproses'.
      */
     public function confirmDpPaid(
         Transaksi $transaksi,
         ?User $actor = null,
-        string $konteks = 'webhook_midtrans'
+        string $konteks = 'webhook_midtrans',
+        bool $dapurRamai = false,
+        ?string $waktuAmbilKasir = null,
+        ?string $infoOperasional = null,
+        ?string $midtransTransactionId = null
     ): Transaksi {
-        return DB::transaction(function () use ($transaksi, $actor, $konteks) {
+        return DB::transaction(function () use ($transaksi, $actor, $konteks, $dapurRamai, $waktuAmbilKasir, $infoOperasional, $midtransTransactionId) {
             $lockedTrx = Transaksi::with('pelanggan')
                 ->where('id', $transaksi->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            // Idempotensi: jika sudah diproses/lunas sebelumnya, abaikan tanpa error
+            // Idempotensi ketat: jika sudah diproses oleh Webhook atau Polling sebelumnya, hentikan aman
             if ($lockedTrx->status_pesanan !== 'menunggu_dp') {
                 return $lockedTrx;
             }
 
             $isLangsungLunas = (float) $lockedTrx->sisa_tagihan <= 0;
+            $statusTujuan = $dapurRamai ? 'masuk_antrean' : 'diproses';
 
-            $lockedTrx->status_pesanan = 'diproses';
+            $lockedTrx->status_pesanan = $statusTujuan;
             $lockedTrx->status_pembayaran = $isLangsungLunas ? 'lunas' : 'dp_lunas';
             $lockedTrx->nominal_bayar = $lockedTrx->nominal_dp;
+            $lockedTrx->dp_paid_at = now();
+
+            if (! empty($midtransTransactionId)) {
+                $lockedTrx->midtrans_transaction_id = $midtransTransactionId;
+            }
+
+            if (! empty($waktuAmbilKasir)) {
+                $lockedTrx->waktu_ambil = Carbon::parse($waktuAmbilKasir);
+            }
+
+            if ($infoOperasional !== null && trim($infoOperasional) !== '') {
+                $lockedTrx->info_operasional = trim($infoOperasional);
+            }
+
             $lockedTrx->save();
 
-            Log::info('DP Pesanan terkonfirmasi lunas', [
-                'transaksi_id'  => $lockedTrx->id,
-                'nomor_invoice' => $lockedTrx->nomor_invoice,
-                'nominal_dp'    => $lockedTrx->nominal_dp,
-                'sisa_tagihan'  => $lockedTrx->sisa_tagihan,
-                'actor_name'    => $actor?->name ?? 'MIDTRANS_WEBHOOK',
-                'konteks'       => $konteks,
+            Log::info('DP Lunas terkonfirmasi secara ketat', [
+                'transaksi_id'            => $lockedTrx->id,
+                'nomor_invoice'           => $lockedTrx->nomor_invoice,
+                'midtrans_transaction_id' => $lockedTrx->midtrans_transaction_id,
+                'dp_paid_at'              => $lockedTrx->dp_paid_at?->toDateTimeString(),
+                'status_tujuan'           => $statusTujuan,
+                'actor'                   => $actor?->name ?? 'MIDTRANS_AUTO',
+                'konteks'                 => $konteks,
             ]);
 
-            // Pesan WA ke-2: Konfirmasi DP Diterima + Sisa Tagihan + Link Lacak
-            if (! empty($lockedTrx->pelanggan?->no_whatsapp)) {
-                $nama = $lockedTrx->pelanggan->nama ?? 'Pelanggan';
-                $nomorWa = $lockedTrx->pelanggan->no_whatsapp;
-                $linkLacak = $lockedTrx->kode_tracking
-                    ? route('lacak.show', $lockedTrx->kode_tracking)
-                    : url('/');
-                $waktuAmbil = $lockedTrx->waktu_ambil
-                    ? $lockedTrx->waktu_ambil->format('d M Y, H:i').' WIB'
-                    : 'Sesuai konfirmasi';
-
-                $pesan = "Halo {$nama},\n"
-                    ."*DP LUNAS!* Pesanan Anda *{$lockedTrx->nomor_invoice}* telah kami terima dan sedang diproses.\n\n"
-                    ."• Total Pesanan: Rp ".number_format((float) $lockedTrx->total_harga, 0, ',', '.')."\n"
-                    ."• DP Dibayar: Rp ".number_format((float) $lockedTrx->nominal_dp, 0, ',', '.')."\n"
-                    ."• Sisa Tagihan: *Rp ".number_format((float) $lockedTrx->sisa_tagihan, 0, ',', '.')."*\n"
-                    ."• Jadwal Ambil: {$waktuAmbil}\n\n"
-                    ."Pantau status pesanan Anda di:\n{$linkLacak}";
-
-                $this->queueWhatsApp($lockedTrx, $nomorWa, 'struk_pembelian', $pesan);
-            }
+            $this->dispatchStatusWhatsApp($lockedTrx, $statusTujuan, dpBaruLunas: true);
 
             return $lockedTrx;
         });
     }
 
-    /**
-     * Pelunasan sisa tagihan saat pelanggan datang mengambil roti di toko.
-     */
     public function lunasiDanSelesaikan(
         Transaksi $transaksi,
         float $uangPelunasan,
@@ -189,7 +192,7 @@ class OrderStatusService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (! in_array($lockedTrx->status_pesanan, ['diproses', 'siap_diambil'], true)) {
+            if (! in_array($lockedTrx->status_pesanan, ['diproses', 'siap_diambil', 'dikirim'], true)) {
                 throw ValidationException::withMessages([
                     'status_pesanan' => 'Pesanan tidak berada pada tahap yang dapat dilunasi.',
                 ]);
@@ -198,7 +201,7 @@ class OrderStatusService
             $sisa = (float) $lockedTrx->sisa_tagihan;
             if ($uangPelunasan < $sisa) {
                 throw ValidationException::withMessages([
-                    'nominal_pelunasan' => 'Nominal pelunasan kurang dari sisa tagihan (Rp '.number_format($sisa, 0, ',', '.').').',
+                    'nominal_pelunasan' => 'Nominal pelunasan kurang dari sisa tagihan.',
                 ]);
             }
 
@@ -212,42 +215,107 @@ class OrderStatusService
             $lockedTrx->user_id = $lockedTrx->user_id ?? $actor->id;
             $lockedTrx->save();
 
-            Log::info('Pelunasan sisa tagihan dan penyelesaian pesanan berhasil', [
-                'transaksi_id'     => $lockedTrx->id,
-                'nomor_invoice'    => $lockedTrx->nomor_invoice,
-                'uang_pelunasan'   => $uangPelunasan,
-                'metode_pelunasan' => $metodePelunasan,
-                'kembalian'        => $kembalian,
-                'actor_id'         => $actor->id,
-                'konteks'          => $konteks,
+            Log::info('Pelunasan dan penyelesaian pesanan berhasil', [
+                'transaksi_id' => $lockedTrx->id,
+                'actor_id'     => $actor->id,
+                'konteks'      => $konteks,
             ]);
+
+            $this->dispatchStatusWhatsApp($lockedTrx, 'selesai');
 
             return $lockedTrx;
         });
     }
 
-    public static function nextAllowedStatuses(string $currentStatus): array
+    /**
+     * Builder Pesan WhatsApp Fonnte yang spesifik per status & metode penerimaan.
+     */
+    private function dispatchStatusWhatsApp(Transaksi $trx, string $status, bool $dpBaruLunas = false): void
     {
-        return self::ALLOWED_TRANSITIONS[$currentStatus] ?? [];
-    }
+        $nomorWa = $trx->pelanggan?->no_whatsapp;
+        if (empty($nomorWa)) {
+            return;
+        }
 
-    private function queueWhatsApp(Transaksi $transaksi, string $nomorWa, string $jenisPesan, string $pesan): void
-    {
-        $log = WhatsappLog::create([
-            'transaksi_id' => $transaksi->id,
-            'tujuan_nomor' => WhatsAppService::normalizePhone($nomorWa),
-            'jenis_pesan' => $jenisPesan,
-            'isi_pesan' => $pesan,
-            'status_kirim' => 'antrean',
-            'jumlah_percobaan' => 0,
-        ]);
+        $nama = $trx->pelanggan->nama ?? 'Pelanggan';
+        $inv = $trx->nomor_invoice;
+        $isDiantar = ($trx->metode_pengiriman ?? 'ambil_toko') === 'diantar';
+        $linkLacak = $trx->kode_tracking ? route('lacak.show', $trx->kode_tracking) : url('/');
+        $estimasiTeks = $trx->waktu_ambil
+            ? $trx->waktu_ambil->format('d M Y, H:i').' WIB'
+            : 'Akan segera dikonfirmasi oleh kasir';
+        $sisa = (float) $trx->sisa_tagihan;
+        $barisSisa = $sisa > 0
+            ? "\n• Sisa Pelunasan: *Rp ".number_format($sisa, 0, ',', '.')."*"
+            : "\n• Status Pembayaran: *LUNAS*";
+        $catatanOp = $trx->info_operasional ? "\n• Info Toko/Kurir: {$trx->info_operasional}" : '';
 
-        SendWhatsAppJob::dispatch(
-            $transaksi->id,
-            $nomorWa,
-            $jenisPesan,
-            $pesan,
-            $log->id
-        )->afterCommit();
+        [$jenisPesan, $isiPesan] = match ($status) {
+            'masuk_antrean' => [
+                'notif_antrean',
+                "Halo {$nama},\n"
+                .($dpBaruLunas ? "*DP LUNAS!* " : '')
+                ."Pesanan *{$inv}* telah masuk ke *ANTREAN DAPUR* karena pesanan sedang ramai.\n"
+                ."• Estimasi Selesai: *{$estimasiTeks}*{$barisSisa}{$catatanOp}\n\n"
+                ."Pantau progres roti Anda secara langsung:\n{$linkLacak}",
+            ],
+            'diproses' => [
+                $dpBaruLunas ? 'struk_pembelian' : 'notif_baking',
+                "Halo {$nama},\n"
+                .($dpBaruLunas ? "*DP LUNAS!* " : '')
+                ."Pesanan *{$inv}* saat ini berstatus: *"
+                .($isDiantar ? 'PERSIAPAN & BAKING' : 'SEDANG DIBUAT')
+                ."* di dapur Toko Roti Makmur Sejahtera Abadi.\n"
+                ."• Estimasi Siap: *{$estimasiTeks}*{$barisSisa}{$catatanOp}\n\n"
+                ."Pantau status pesanan Anda:\n{$linkLacak}",
+            ],
+            'siap_diambil' => [
+                'notif_siap_ambil',
+                "Halo {$nama},\n"
+                ."Kabar baik! Pesanan *{$inv}* sudah *READY / SIAP DIAMBIL* di Toko Roti Makmur Sejahtera Abadi.\n"
+                ."• Jadwal Ambil: {$estimasiTeks}{$barisSisa}{$catatanOp}\n\n"
+                ."Tunjukkan nomor invoice ini kepada kasir saat pengambilan.\n{$linkLacak}",
+            ],
+            'dikirim' => [
+                'notif_pengantaran',
+                "Halo {$nama},\n"
+                ."Pesanan *{$inv}* sudah selesai dipanggang dan *SEDANG DIANTAR KURIR* ke alamat:\n"
+                .($trx->alamat_pengiriman ?? $trx->pelanggan->alamat ?? '-')
+                ."{$barisSisa}{$catatanOp}\n\n"
+                ."Mohon pastikan nomor Anda aktif untuk dihubungi kurir.\n{$linkLacak}",
+            ],
+            'selesai' => [
+                'notif_selesai',
+                "Halo {$nama},\n"
+                ."Pesanan *{$inv}* telah *SELESAI & LUNAS*.\n"
+                ."Terima kasih telah mempercayakan roti Anda kepada *Toko Roti Makmur Sejahtera Abadi*. Sampai jumpa di pesanan berikutnya!",
+            ],
+            'batal' => [
+                'notif_batal',
+                "Halo {$nama},\n"
+                ."Mohon maaf, pesanan *{$inv}* berstatus *DIBATALKAN* (melewati batas waktu pembayaran DP atau dibatalkan oleh toko).\n"
+                ."Silakan lakukan pemesanan ulang melalui website kami jika masih berminat.",
+            ],
+            default => [null, null],
+        };
+
+        if ($jenisPesan && $isiPesan) {
+            $log = WhatsappLog::create([
+                'transaksi_id'     => $trx->id,
+                'tujuan_nomor'     => WhatsAppService::normalizePhone($nomorWa),
+                'jenis_pesan'      => $jenisPesan,
+                'isi_pesan'        => $isiPesan,
+                'status_kirim'     => 'antrean',
+                'jumlah_percobaan' => 0,
+            ]);
+
+            SendWhatsAppJob::dispatch(
+                $trx->id,
+                $nomorWa,
+                $jenisPesan,
+                $isiPesan,
+                $log->id
+            )->afterCommit();
+        }
     }
 }

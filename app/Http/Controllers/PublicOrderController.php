@@ -12,13 +12,16 @@ use App\Models\ProdukRoti;
 use App\Models\Transaksi;
 use App\Models\WhatsappLog;
 use App\Services\MidtransService;
+use App\Services\OrderStatusService;
 use App\Services\ProductionLeadTimeService;
 use App\Services\TransaksiService;
 use App\Services\WhatsAppService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -131,7 +134,7 @@ class PublicOrderController extends Controller
     }
 
     /**
-     * Memproses Guest Checkout dengan DP & Stock Reservation.
+     * Memproses Guest Checkout dengan DP & Stock Reservation (Tanpa Tunai & Tanpa Blocker Waktu Ambil).
      */
     public function store(
         Request $request,
@@ -141,24 +144,31 @@ class PublicOrderController extends Controller
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
             'no_whatsapp' => ['required', 'string', 'min:9', 'max:25'],
-            'waktu_ambil' => ['required', 'date'],
-            'alamat' => ['nullable', 'string', 'max:500'],
+            'metode_pengiriman' => ['required', 'in:ambil_toko,diantar'],
+            // HANYA qris atau transfer untuk pemesanan online (tunai ditiadakan!)
+            'metode_pembayaran' => ['required', 'in:qris,transfer'],
+            // Alamat wajib HANYA jika memilih diantar kurir
+            'alamat' => ['required_if:metode_pengiriman,diantar', 'nullable', 'string', 'min:10', 'max:500'],
             'catatan' => ['nullable', 'string', 'max:500'],
-            'metode_pembayaran' => ['nullable', 'in:qris,transfer,tunai'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.produk_roti_id' => ['required', 'integer', 'exists:produk_rotis,id'],
             'items.*.jumlah' => ['required', 'integer', 'min:1', 'max:500'],
         ], [
             'nama.required' => 'Nama pemesan wajib diisi.',
             'no_whatsapp.required' => 'Nomor WhatsApp wajib diisi untuk pengiriman invoice DP.',
-            'waktu_ambil.required' => 'Waktu pengambilan pesanan wajib ditentukan.',
+            'metode_pengiriman.required' => 'Pilih metode penerimaan (Ambil di Toko atau Diantar Kurir).',
+            'metode_pengiriman.in' => 'Metode penerimaan tidak valid.',
+            'metode_pembayaran.required' => 'Pilih metode pembayaran QRIS atau Transfer Bank.',
+            'metode_pembayaran.in' => 'Pemesanan online hanya mendukung pembayaran QRIS atau Transfer Bank.',
+            'alamat.required_if' => 'Alamat lengkap wajib diisi untuk metode pengantaran kurir.',
+            'alamat.min' => 'Mohon isi alamat pengiriman lebih lengkap (minimal 10 karakter).',
             'items.required' => 'Keranjang belanja tidak boleh kosong.',
         ]);
 
         $persenDp = PengaturanToko::persenDp();
         $batasMenit = PengaturanToko::batasBayarDpMenit();
 
-        $transaksi = DB::transaction(function () use ($validated, $leadTimeService, $persenDp, $batasMenit) {
+        [$transaksi, $analisis] = DB::transaction(function () use ($validated, $leadTimeService, $persenDp, $batasMenit) {
             // 1. Kunci baris produk secara berurutan (anti race condition & anti deadlock)
             $produkIds = collect($validated['items'])
                 ->pluck('produk_roti_id')
@@ -168,13 +178,8 @@ class PublicOrderController extends Controller
 
             ProdukRoti::whereIn('id', $produkIds)->lockForUpdate()->get();
 
-            // 2. Analisis split stok & batas waktu ambil (Masalah 1)
+            // 2. Analisis split stok & estimasi awal (tanpa memblokir waktu ambil dari pelanggan)
             $analisis = $leadTimeService->analyzeCart($validated['items']);
-            $leadTimeService->validatePickupTime(
-                Carbon::parse($validated['waktu_ambil']),
-                $analisis['waktu_ambil_minimal'],
-                $analisis['max_estimasi_jam']
-            );
 
             // 3. Auto-Upsert Pelanggan berdasarkan nomor WhatsApp ternormalisasi (62...)
             $waNormalized = WhatsAppService::normalizePhone($validated['no_whatsapp']);
@@ -182,7 +187,7 @@ class PublicOrderController extends Controller
                 ['no_whatsapp' => $waNormalized],
                 array_filter([
                     'nama' => $validated['nama'],
-                    'alamat' => $validated['alamat'] ?? null,
+                    'alamat' => $validated['metode_pengiriman'] === 'diantar' ? ($validated['alamat'] ?? null) : null,
                 ], fn ($v) => $v !== null)
             );
 
@@ -205,10 +210,13 @@ class PublicOrderController extends Controller
                 'kode_tracking' => $kodeTracking,
                 'user_id' => null, // Guest checkout tanpa login
                 'pelanggan_id' => $pelanggan->id,
-                'tipe_pesanan' => 'preorder',
+                'tipe_pesanan' => $validated['metode_pengiriman'] === 'diantar' ? 'kurir' : 'preorder',
+                'metode_pengiriman' => $validated['metode_pengiriman'],
+                'alamat_pengiriman' => $validated['metode_pengiriman'] === 'diantar' ? $validated['alamat'] : null,
                 'status_pesanan' => 'menunggu_dp',
-                'metode_pembayaran' => $validated['metode_pembayaran'] ?? 'qris',
-                'waktu_ambil' => Carbon::parse($validated['waktu_ambil']),
+                'metode_pembayaran' => $validated['metode_pembayaran'],
+                // Estimasi awal dari sistem (nanti dikonfirmasi/diubah langsung oleh Kasir)
+                'waktu_ambil' => $analisis['waktu_ambil_minimal'],
                 'catatan' => $validated['catatan'] ?? null,
                 'total_item' => $totalItem,
                 'total_harga' => $totalHarga,
@@ -238,32 +246,56 @@ class PublicOrderController extends Controller
                 }
             }
 
-            return $transaksi->load('pelanggan');
+            return [$transaksi->load('pelanggan'), $analisis];
         });
 
-        // 7. Minta Snap Token / Payment URL ke Midtrans di luar DB::transaction agar lock tidak tertahan
-        $payment = $midtransService->createDpTransaction($transaksi);
-        if ($payment['success']) {
-            $transaksi->update([
-                'snap_token' => $payment['snap_token'],
-                'payment_url' => $payment['payment_url'],
-            ]);
+        // 7. Minta Dynamic QRIS ke Midtrans Core API di luar DB::transaction agar lock tidak tertahan
+        if ($transaksi->metode_pembayaran === 'qris') {
+            $qris = $midtransService->createQrisDpCharge($transaksi);
+            if ($qris['success']) {
+                $transaksi->update([
+                    'qris_url' => $qris['qris_url'],
+                    'qris_string' => $qris['qris_string'],
+                    'midtrans_transaction_id' => $qris['midtrans_transaction_id'],
+                ]);
+            }
         }
 
-        // 8. Pesan WA ke-1: Link Pembayaran DP & Batas Waktu
+        // 8. Pesan WA ke-1: Ringkasan Pesanan, Penerimaan, Cara Bayar DP & Batas Waktu
         $linkLacak = route('lacak.show', $transaksi->kode_tracking);
         $batasWib = $transaksi->batas_bayar_dp->format('d M Y, H:i').' WIB';
         $linkBayar = $transaksi->payment_url ?: $linkLacak;
+        $rekeningManual = (string) PengaturanToko::getValue('rekening_dp_manual', 'Hubungi kasir toko');
+
+        $daftarItem = collect($analisis['rincian'])->map(function (array $row) {
+            $statusItem = $row['jumlah_perlu_dibuat'] > 0
+                ? "Perlu Dibuat • Est. {$row['estimasi_jam']} jam"
+                : 'Tersedia';
+
+            return "• {$row['produk']->nama_produk} x{$row['jumlah']} ({$statusItem})";
+        })->implode("\n");
+
+        $infoPenerimaan = $transaksi->metode_pengiriman === 'diantar'
+            ? "Diantar Kurir ke:\n  {$transaksi->alamat_pengiriman}"
+            : 'Ambil Sendiri di Toko (jadwal pasti dikonfirmasi kasir setelah DP)';
+
+        $metodeBayarLabel = $transaksi->metode_pembayaran === 'qris' ? 'QRIS' : 'Transfer Bank';
+        $caraBayarTeks = $transaksi->metode_pembayaran === 'transfer'
+            ? "Rekening Transfer: {$rekeningManual}\nTautan bayar/upload bukti:\n{$linkBayar}"
+            : "Silakan scan/bayar DP melalui tautan berikut:\n{$linkBayar}";
 
         $pesanWa = "Halo {$transaksi->pelanggan->nama},\n"
             ."Terima kasih telah memesan di *Toko Roti Makmur Sejahtera Abadi*!\n\n"
             ."• Invoice: *{$transaksi->nomor_invoice}*\n"
+            ."• Penerimaan: {$infoPenerimaan}\n"
+            ."• Metode Bayar: *{$metodeBayarLabel}*\n\n"
+            ."*Rincian Item:*\n{$daftarItem}\n\n"
             .'• Total Pesanan: Rp '.number_format((float) $transaksi->total_harga, 0, ',', '.')."\n"
             ."• *DP Wajib ({$persenDp}%): Rp ".number_format((float) $transaksi->nominal_dp, 0, ',', '.')."*\n"
-            .'• Sisa saat ambil: Rp '.number_format((float) $transaksi->sisa_tagihan, 0, ',', '.')."\n"
+            .'• Sisa pelunasan: Rp '.number_format((float) $transaksi->sisa_tagihan, 0, ',', '.')."\n"
             ."• Batas Bayar DP: *{$batasWib}*\n\n"
-            ."Silakan selesaikan pembayaran DP di tautan berikut:\n{$linkBayar}\n\n"
-            ."Halaman lacak pesanan:\n{$linkLacak}";
+            ."{$caraBayarTeks}\n\n"
+            ."Pantau status pesanan Anda di:\n{$linkLacak}";
 
         $waLog = WhatsappLog::create([
             'transaksi_id' => $transaksi->id,
@@ -298,22 +330,107 @@ class PublicOrderController extends Controller
     /**
      * Halaman Publik Lacak & Bayar DP tanpa login (/lacak/{kode_tracking}).
      */
-    public function track(string $kode_tracking, MidtransService $midtransService): View
+    public function track(string $kode_tracking): View
     {
         $transaksi = Transaksi::with(['pelanggan', 'detailTransaksis.produkRoti'])
             ->where('kode_tracking', $kode_tracking)
             ->firstOrFail();
 
         $rekeningManual = (string) PengaturanToko::getValue('rekening_dp_manual', 'Hubungi kasir toko');
-        $midtransClientKey = config('services.midtrans.client_key');
-        $midtransSnapUrl = $midtransService->snapJsUrl();
 
-        return view('publik.lacak', compact(
-            'transaksi',
-            'rekeningManual',
-            'midtransClientKey',
-            'midtransSnapUrl'
-        ));
+        return view('publik.lacak', compact('transaksi', 'rekeningManual'));
+    }
+
+    /**
+     * Endpoint Polling Real-Time (dipanggil Alpine.js setiap 3 detik).
+     * Melakukan Server-Side Active Sync ke Midtrans (dibatasi jeda 5 detik via Cache).
+     */
+    public function cekStatus(
+        string $kode_tracking,
+        MidtransService $midtransService,
+        OrderStatusService $orderStatusService
+    ) {
+        $transaksi = Transaksi::where('kode_tracking', $kode_tracking)->firstOrFail();
+
+        // Jika masih menunggu_dp & punya QRIS Midtrans, lakukan Active Sync ke server Midtrans (maks 1x per 5 detik)
+        if (
+            $transaksi->status_pesanan === 'menunggu_dp'
+            && $transaksi->metode_pembayaran === 'qris'
+            && ! empty($transaksi->qris_url)
+            && Cache::add("midtrans_poll_lock.{$transaksi->id}", true, now()->addSeconds(5))
+        ) {
+            $remote = $midtransService->fetchTransactionStatus($transaksi->nomor_invoice);
+
+            if ($remote) {
+                $remoteStatus = (string) data_get($remote, 'transaction_status', '');
+                $remoteAmount = (string) data_get($remote, 'gross_amount', '0');
+                $remoteTrxId = (string) data_get($remote, 'transaction_id', '');
+                $remoteFraud = (string) data_get($remote, 'fraud_status', 'accept');
+
+                if (
+                    in_array($remoteStatus, ['settlement', 'capture'], true)
+                    && $remoteFraud === 'accept'
+                    && $midtransService->isAmountValid($transaksi, $remoteAmount)
+                ) {
+                    $transaksi = $orderStatusService->confirmDpPaid(
+                        $transaksi,
+                        null,
+                        'active_sync_midtrans',
+                        midtransTransactionId: $remoteTrxId
+                    );
+                } elseif (in_array($remoteStatus, ['expire', 'cancel', 'deny'], true)) {
+                    $transaksi = $orderStatusService->updateStatus($transaksi, 'batal', null, 'active_sync_expire');
+                }
+            }
+        }
+
+        $isPaid = in_array($transaksi->status_pembayaran, ['dp_lunas', 'lunas'], true)
+            && ! in_array($transaksi->status_pesanan, ['menunggu_dp', 'batal'], true);
+
+        return response()->json([
+            'status_pesanan' => $transaksi->status_pesanan,
+            'status_pembayaran' => $transaksi->status_pembayaran,
+            'is_paid' => $isPaid,
+            'is_cancelled' => $transaksi->status_pesanan === 'batal',
+            'redirect_url' => $isPaid ? route('lacak.berhasil', $transaksi->kode_tracking) : null,
+        ]);
+    }
+
+    /**
+     * Proxy Unduh Gambar QRIS PNG agar tombol "Simpan Gambar QRIS" bekerja mulus
+     * tanpa terhalang aturan CORS browser (memudahkan upload QRIS ke DANA/e-Wallet).
+     */
+    public function downloadQris(string $kode_tracking)
+    {
+        $transaksi = Transaksi::where('kode_tracking', $kode_tracking)->firstOrFail();
+        abort_if(empty($transaksi->qris_url) || $transaksi->status_pesanan !== 'menunggu_dp', 404);
+
+        $response = Http::timeout(10)->get($transaksi->qris_url);
+        abort_unless($response->successful(), 502, 'Gagal mengambil gambar QRIS.');
+
+        return response($response->body(), 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'attachment; filename="QRIS-DP-'.$transaksi->nomor_invoice.'.png"',
+        ]);
+    }
+
+    /**
+     * Halaman Khusus Pembayaran Berhasil & Struk Siap Cetak.
+     * Dikunci ketat: tidak bisa dibuka sebelum DP terverifikasi lunas.
+     */
+    public function berhasil(string $kode_tracking)
+    {
+        $transaksi = Transaksi::with(['pelanggan', 'detailTransaksis.produkRoti'])
+            ->where('kode_tracking', $kode_tracking)
+            ->firstOrFail();
+
+        // Guard Ketat: tolak akses jika belum bayar DP
+        if (! in_array($transaksi->status_pembayaran, ['dp_lunas', 'lunas'], true)) {
+            return redirect()->route('lacak.show', $transaksi->kode_tracking)
+                ->with('error', 'Pembayaran DP belum terverifikasi. Silakan selesaikan pembayaran terlebih dahulu.');
+        }
+
+        return view('publik.berhasil', compact('transaksi'));
     }
 
     /**
