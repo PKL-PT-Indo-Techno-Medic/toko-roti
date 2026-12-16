@@ -315,6 +315,12 @@ class DpAndTrackingFlowTest extends TestCase
         $this->assertSame('00020101021226620014ID.CO.GOPAY.WWW', $transaksi->qris_string);
         $this->assertSame('trx-qris-12345', $transaksi->midtrans_transaction_id);
 
+        // Halaman lacak & QRIS merender komponen orderTracker serta tombol Cek Status Pembayaran
+        $this->get(route('lacak.show', $transaksi->kode_tracking))
+            ->assertOk()
+            ->assertSee('Cek Status Pembayaran')
+            ->assertSee('Batalkan Pembayaran');
+
         // Guard ketat: halaman /berhasil tidak boleh dibuka sebelum DP terverifikasi lunas
         $this->get(route('lacak.berhasil', $transaksi->kode_tracking))
             ->assertRedirect(route('lacak.show', $transaksi->kode_tracking));

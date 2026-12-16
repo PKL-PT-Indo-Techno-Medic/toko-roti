@@ -28,16 +28,20 @@
         'batal'         => 'Dibatalkan',
         default         => ucfirst((string) $transaksi->status_pesanan),
     };
+
+    $trackerConfig = [
+        'initialStatus' => $transaksi->status_pesanan,
+        'initialPaymentStatus' => $transaksi->status_pembayaran,
+        'initialLabel' => $initialLabel,
+        'waktuAmbil' => $transaksi->waktu_ambil ? $transaksi->waktu_ambil->format('d M Y, H:i').' WIB' : '',
+        'deadlineIso' => $transaksi->batas_bayar_dp?->toIso8601String(),
+        'cekStatusUrl' => route('lacak.cek-status', $transaksi->kode_tracking),
+        'berhasilUrl' => route('lacak.berhasil', $transaksi->kode_tracking),
+    ];
 @endphp
 <body class="bg-gray-50 min-h-screen py-8 px-4 pb-24"
-      x-data="orderTracker({
-          initialStatus: @js($transaksi->status_pesanan),
-          initialPaymentStatus: @js($transaksi->status_pembayaran),
-          initialLabel: @js($initialLabel),
-          deadlineIso: @js($transaksi->batas_bayar_dp?->toIso8601String()),
-          cekStatusUrl: @js(route('lacak.cek-status', $transaksi->kode_tracking)),
-          berhasilUrl: @js(route('lacak.berhasil', $transaksi->kode_tracking))
-      })">
+      data-tracker-config="{{ json_encode($trackerConfig, JSON_THROW_ON_ERROR) }}"
+      x-data="orderTracker()">
 
 <!-- 1. FLOATING TOAST NOTIFIKASI LIVE (Pojok Kanan Atas) -->
 <div x-show="toast.show"
@@ -365,13 +369,15 @@
 </div>
 
 <script>
-function orderTracker(cfg) {
+function orderTracker() {
+    const cfg = JSON.parse(document.body.dataset.trackerConfig || '{}');
+
     return {
         statusPesanan: cfg.initialStatus,
         statusPembayaran: cfg.initialPaymentStatus,
         statusLabel: cfg.initialLabel,
         isPaid: ['dp_lunas', 'lunas'].includes(cfg.initialPaymentStatus) && !['menunggu_dp', 'batal'].includes(cfg.initialStatus),
-        waktuAmbil: @js($transaksi->waktu_ambil?->format('d M Y, H:i') ? $transaksi->waktu_ambil->format('d M Y, H:i').' WIB' : ''),
+        waktuAmbil: cfg.waktuAmbil || '',
         berhasilUrl: cfg.berhasilUrl,
         deadline: cfg.deadlineIso ? new Date(cfg.deadlineIso).getTime() : null,
         sisaTeks: '05:00',
@@ -485,6 +491,7 @@ function orderTracker(cfg) {
                 // KONDISI 2: Pesanan dibatalkan / kedaluwarsa
                 if (data.is_cancelled && statusSebelumnya !== 'batal') {
                     this.stopPolling();
+                    clearInterval(this.countdownTimer);
                     this.showToast('Pesanan telah dibatalkan / melewati batas waktu bayar.', 'warning');
                     setTimeout(() => window.location.reload(), 1500);
                     return;
