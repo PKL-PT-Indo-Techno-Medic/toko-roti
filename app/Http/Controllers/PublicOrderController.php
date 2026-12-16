@@ -434,6 +434,98 @@ class PublicOrderController extends Controller
     }
 
     /**
+     * Memproses tombol "Batalkan Pembayaran" dari halaman QRIS / Pembayaran DP.
+     * - Mengecek Midtrans terlebih dahulu (anti-bentrok jika pelanggan ternyata baru saja bayar).
+     * - Menghanguskan QRIS di Midtrans & tetap menyimpan record transaksi berstatus batal.
+     * - Memulihkan isi keranjang (Session + Flash untuk Alpine/LocalStorage) lalu kembali ke Landing Page.
+     */
+    public function batalkanPembayaran(
+        Request $request,
+        string $kode_tracking,
+        MidtransService $midtransService,
+        OrderStatusService $orderStatusService
+    ) {
+        $transaksi = Transaksi::with(['detailTransaksis.produkRoti', 'pelanggan'])
+            ->where('kode_tracking', $kode_tracking)
+            ->firstOrFail();
+
+        // 1. Jika status di DB sudah lunas/diproses, langsung arahkan ke halaman Berhasil
+        if (in_array($transaksi->status_pembayaran, ['dp_lunas', 'lunas'], true)) {
+            return redirect()->route('lacak.berhasil', $transaksi->kode_tracking)
+                ->with('success', 'Pembayaran Anda ternyata sudah terverifikasi berhasil!');
+        }
+
+        // 2. Cek real-time ke Midtrans sebelum membatalkan (anti race-condition)
+        if ($transaksi->status_pesanan === 'menunggu_dp' && $transaksi->metode_pembayaran === 'qris' && ! empty($transaksi->qris_url)) {
+            $remote = $midtransService->fetchTransactionStatus($transaksi->nomor_invoice);
+            $remoteStatus = (string) data_get($remote, 'transaction_status', '');
+            $remoteAmount = (string) data_get($remote, 'gross_amount', '0');
+            $remoteFraud = (string) data_get($remote, 'fraud_status', 'accept');
+
+            if (
+                in_array($remoteStatus, ['settlement', 'capture'], true)
+                && $remoteFraud === 'accept'
+                && $midtransService->isAmountValid($transaksi, $remoteAmount)
+            ) {
+                $orderStatusService->confirmDpPaid(
+                    $transaksi,
+                    null,
+                    'cancel_guard_already_paid',
+                    midtransTransactionId: (string) data_get($remote, 'transaction_id', '')
+                );
+
+                return redirect()->route('lacak.berhasil', $transaksi->kode_tracking)
+                    ->with('success', 'Pembayaran QRIS Anda sudah masuk sebelum dibatalkan.');
+            }
+
+            // Hanguskan QRIS di server Midtrans agar tidak bisa discan lagi
+            $midtransService->cancelTransaction($transaksi->nomor_invoice);
+        }
+
+        // 3. Tandai transaksi sebagai batal (record tetap tersimpan) & lepaskan reservasi stok
+        if ($transaksi->status_pesanan === 'menunggu_dp') {
+            $transaksi = $orderStatusService->cancelPaymentByCustomer($transaksi);
+        }
+
+        // 4. Bangun ulang isi keranjang dari detail transaksi (termasuk stok terbaru setelah dilepas)
+        $restoredCart = [];
+        foreach ($transaksi->detailTransaksis as $item) {
+            $produk = ProdukRoti::find($item->produk_roti_id);
+            if (! $produk || ! $produk->bisa_dipesan) {
+                continue;
+            }
+
+            $restoredCart[] = [
+                'id' => $produk->id,
+                'produk_roti_id' => $produk->id,
+                'nama_produk' => $produk->nama_produk,
+                'harga_jual' => (float) $produk->harga_jual,
+                'qty' => (int) $item->jumlah,
+                'jumlah' => (int) $item->jumlah,
+                'stok_harian' => (int) $produk->stok_harian,
+                'estimasi_jam' => (int) $produk->estimasi_efektif_jam,
+                'bisa_dibuat_po' => (bool) $produk->bisa_dibuat_po,
+                'gambar_url' => $produk->gambar_url,
+            ];
+        }
+
+        // Simpan ke PHP Session (jika Landing Page memakai Session Cart)
+        session(['cart' => $restoredCart]);
+
+        // Sekaligus kirim via Flash untuk Alpine.js / LocalStorage + data form pelanggan agar tidak ketik ulang
+        return redirect()->to('/')
+            ->with('restored_cart_items', $restoredCart)
+            ->with('restored_customer', [
+                'nama' => $transaksi->pelanggan->nama ?? '',
+                'no_whatsapp' => $transaksi->pelanggan->no_whatsapp ?? '',
+                'metode_pengiriman' => $transaksi->metode_pengiriman ?? 'ambil_toko',
+                'alamat' => $transaksi->alamat_pengiriman ?? ($transaksi->pelanggan->alamat ?? ''),
+                'catatan' => $transaksi->catatan ?? '',
+            ])
+            ->with('info', "Pembayaran untuk {$transaksi->nomor_invoice} dibatalkan (riwayat pesanan tetap tersimpan). Keranjang belanja Anda masih utuh—silakan ubah pesanan atau checkout kembali.");
+    }
+
+    /**
      * Fallback Manual: Pelanggan mengunggah foto bukti transfer DP.
      */
     public function uploadBuktiDp(Request $request, string $kode_tracking)

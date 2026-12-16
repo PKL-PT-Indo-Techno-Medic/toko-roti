@@ -160,4 +160,34 @@ class MidtransService
     {
         return (int) round((float) $grossAmount) === (int) round((float) $transaksi->nominal_dp);
     }
+
+    /**
+     * Membatalkan / menghanguskan QRIS di server Midtrans (POST /v2/{order_id}/cancel)
+     * agar pelanggan tidak bisa telanjur membayar QRIS dari transaksi yang sudah dibatalkan.
+     */
+    public function cancelTransaction(string $orderId): bool
+    {
+        if (! $this->isConfigured()) {
+            return false;
+        }
+
+        try {
+            $response = Http::withBasicAuth((string) config('services.midtrans.server_key'), '')
+                ->acceptJson()
+                ->timeout(10)
+                ->post($this->baseApiUrl()."/v2/{$orderId}/cancel");
+
+            $statusCode = (string) $response->json('status_code', '');
+
+            // 200 = berhasil dibatalkan; 412 = sudah expire/batal sebelumnya di Midtrans
+            return $response->successful() && in_array($statusCode, ['200', '412'], true);
+        } catch (Throwable $e) {
+            Log::warning('Gagal menghubungi API Cancel Midtrans', [
+                'order_id' => $orderId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
 }

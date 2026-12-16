@@ -179,6 +179,56 @@ class OrderStatusService
         });
     }
 
+    /**
+     * Pembatalan pembayaran secara mandiri oleh pelanggan di halaman QRIS.
+     * Record transaksi TETAP TERSIMPAN untuk audit, stok reservasi dikembalikan 1x.
+     */
+    public function cancelPaymentByCustomer(Transaksi $transaksi): Transaksi
+    {
+        return DB::transaction(function () use ($transaksi) {
+            $lockedTrx = Transaksi::with(['detailTransaksis.produkRoti', 'pelanggan'])
+                ->where('id', $transaksi->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedTrx->status_pesanan !== 'menunggu_dp') {
+                return $lockedTrx;
+            }
+
+            // Kembalikan HANYA porsi stok yang sempat direservasi agar keranjang bisa di-checkout ulang
+            foreach ($lockedTrx->detailTransaksis as $detail) {
+                $produk = ProdukRoti::withTrashed()
+                    ->where('id', $detail->produk_roti_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $produk) {
+                    continue;
+                }
+
+                $qtyKembali = ($detail->jumlah_dari_stok > 0 || $detail->jumlah_perlu_dibuat > 0)
+                    ? $detail->jumlah_dari_stok
+                    : $detail->jumlah;
+
+                if ($qtyKembali > 0) {
+                    $produk->increment('stok_harian', $qtyKembali);
+                }
+            }
+
+            $lockedTrx->status_pesanan = 'batal';
+            $lockedTrx->status_pembayaran = 'dibatalkan';
+            $lockedTrx->info_operasional = 'Pembayaran dibatalkan oleh pelanggan (keranjang dipulihkan)';
+            $lockedTrx->save();
+
+            Log::info('Pembayaran DP dibatalkan mandiri oleh pelanggan', [
+                'transaksi_id' => $lockedTrx->id,
+                'nomor_invoice' => $lockedTrx->nomor_invoice,
+            ]);
+
+            return $lockedTrx;
+        });
+    }
+
     public function lunasiDanSelesaikan(
         Transaksi $transaksi,
         float $uangPelunasan,

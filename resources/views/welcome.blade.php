@@ -3,11 +3,37 @@
 @section('title', 'Toko Roti Makmur Sejahtera Abadi — Roti & Pastry Panggang Segar')
 
 @section('content')
+@if(session('restored_cart_items'))
+<script>
+    (function () {
+        const restoredItems = @json(session('restored_cart_items'));
+        const restoredCustomer = @json(session('restored_customer'));
+        try {
+            window.localStorage.setItem('trmsa_cart_v1', JSON.stringify(restoredItems));
+            if (restoredCustomer) {
+                window.localStorage.setItem('trmsa_checkout_draft_v1', JSON.stringify(restoredCustomer));
+            }
+        } catch (e) {}
+    })();
+</script>
+@endif
 <script>
     window.__BAKERY_INITIAL_DATA__ = @json($initialData ?? null);
 </script>
 <div x-data="bakeryApp()" class="min-h-screen flex flex-col bg-white">
     @include('partials.navbar')
+
+    @if(session('info'))
+        <div x-data="{ showInfo: true }"
+             x-show="showInfo"
+             x-cloak
+             class="fixed top-20 inset-x-0 z-50 px-4 pointer-events-none">
+            <div class="max-w-3xl mx-auto pointer-events-auto p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm font-medium shadow-lg flex items-start justify-between gap-3">
+                <span>{{ session('info') }}</span>
+                <button type="button" @click="showInfo = false" aria-label="Tutup pemberitahuan" class="text-amber-700 hover:text-amber-950 font-bold px-1">&times;</button>
+            </div>
+        </div>
+    @endif
 
     <main id="konten-utama" class="flex-1">
         @include('partials.hero')

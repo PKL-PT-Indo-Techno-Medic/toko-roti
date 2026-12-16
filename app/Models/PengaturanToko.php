@@ -43,6 +43,6 @@ class PengaturanToko extends Model
 
     public static function batasBayarDpMenit(): int
     {
-        return max(5, (int) static::getValue('batas_bayar_dp_menit', 30));
+        return max(1, (int) static::getValue('batas_bayar_dp_menit', 5));
     }
 }

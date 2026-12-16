@@ -430,15 +430,15 @@ class DpAndTrackingFlowTest extends TestCase
 
         $this->assertSame(0, $produk->fresh()->stok_harian);
 
-        // Sebelum batas waktu (20 menit kemudian), cron tidak membatalkan
-        Carbon::setTestNow(Carbon::parse('2026-12-16 09:20:00', 'Asia/Jakarta'));
+        // Sebelum batas waktu 5 menit (4 menit kemudian), cron tidak membatalkan
+        Carbon::setTestNow(Carbon::parse('2026-12-16 09:04:00', 'Asia/Jakarta'));
         $this->artisan('tokoroti:cancel-expired-orders')
             ->expectsOutputToContain('Total dibatalkan: 0.')
             ->assertSuccessful();
         $this->assertSame('menunggu_dp', Transaksi::firstOrFail()->status_pesanan);
 
-        // Setelah batas waktu (35 menit kemudian), cron membatalkan & mengembalikan 2 stok + WA batal
-        Carbon::setTestNow(Carbon::parse('2026-12-16 09:35:00', 'Asia/Jakarta'));
+        // Setelah batas waktu 5 menit (6 menit kemudian), cron membatalkan & mengembalikan 2 stok + WA batal
+        Carbon::setTestNow(Carbon::parse('2026-12-16 09:06:00', 'Asia/Jakarta'));
         $this->artisan('tokoroti:cancel-expired-orders')
             ->expectsOutputToContain('Total dibatalkan: 1.')
             ->assertSuccessful();
@@ -511,5 +511,140 @@ class DpAndTrackingFlowTest extends TestCase
         $this->assertSame('diproses', $transaksi->status_pesanan);
         $this->assertNotNull($transaksi->dp_paid_at);
         $this->assertSame('trx-sync-999', $transaksi->midtrans_transaction_id);
+    }
+
+    public function test_customer_cancel_payment_keeps_audit_record_cancels_midtrans_restores_stock_and_cart(): void
+    {
+        config([
+            'services.whatsapp.mock' => true,
+            'services.midtrans.server_key' => 'SB-Mid-server-TESTKEY',
+            'services.midtrans.is_production' => false,
+        ]);
+        Carbon::setTestNow(Carbon::parse('2026-12-16 11:00:00', 'Asia/Jakarta'));
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/charge' => Http::response([
+                'status_code' => '201',
+                'transaction_id' => 'trx-cancel-111',
+                'qr_string' => '000201010212CANCEL',
+                'actions' => [
+                    [
+                        'name' => 'generate-qr-code',
+                        'url' => 'https://api.sandbox.midtrans.com/v2/qris/trx-cancel-111/qr-code',
+                    ],
+                ],
+            ], 200),
+            'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
+                'status_code' => '201',
+                'transaction_status' => 'pending',
+                'gross_amount' => '30000.00',
+            ], 200),
+            'https://api.sandbox.midtrans.com/v2/*/cancel' => Http::response([
+                'status_code' => '200',
+                'transaction_status' => 'cancel',
+            ], 200),
+        ]);
+
+        $kategori = Kategori::create(['nama_kategori' => 'Pastry']);
+        $produk = ProdukRoti::create([
+            'kategori_id' => $kategori->id,
+            'nama_produk' => 'Pain au Chocolat',
+            'harga_jual' => 30000,
+            'stok_harian' => 10,
+            'is_tersedia' => true,
+        ]);
+
+        $this->postJson(route('publik.checkout.store'), [
+            'nama' => 'Sari',
+            'no_whatsapp' => '081277778888',
+            'metode_pengiriman' => 'ambil_toko',
+            'metode_pembayaran' => 'qris',
+            'catatan' => 'Kirim pagi',
+            'items' => [['produk_roti_id' => $produk->id, 'jumlah' => 2]],
+        ])->assertCreated();
+
+        $transaksi = Transaksi::firstOrFail();
+        // Durasi default 5 menit sinkron
+        $this->assertSame(5, (int) $transaksi->created_at->diffInMinutes($transaksi->batas_bayar_dp));
+        $this->assertSame(8, $produk->fresh()->stok_harian);
+
+        $response = $this->post(route('lacak.batalkan', $transaksi->kode_tracking));
+
+        $response->assertRedirect('/')
+            ->assertSessionHas('info')
+            ->assertSessionHas('restored_cart_items')
+            ->assertSessionHas('restored_customer');
+
+        // Record tetap tersimpan untuk audit trail, status batal & dibatalkan
+        $transaksi->refresh();
+        $this->assertSame('batal', $transaksi->status_pesanan);
+        $this->assertSame('dibatalkan', $transaksi->status_pembayaran);
+        $this->assertSame(10, $produk->fresh()->stok_harian);
+
+        // Tidak ada spam WA notif_batal saat dibatalkan mandiri oleh pelanggan
+        $this->assertDatabaseMissing('whatsapp_logs', [
+            'transaksi_id' => $transaksi->id,
+            'jenis_pesan' => 'notif_batal',
+        ]);
+
+        // Midtrans cancel dipanggil 1x
+        Http::assertSent(fn ($req) => str_ends_with($req->url(), "/v2/{$transaksi->nomor_invoice}/cancel"));
+    }
+
+    public function test_customer_cancel_payment_redirects_to_berhasil_if_already_settled_in_midtrans(): void
+    {
+        config([
+            'services.whatsapp.mock' => true,
+            'services.midtrans.server_key' => 'SB-Mid-server-TESTKEY',
+            'services.midtrans.is_production' => false,
+        ]);
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/charge' => Http::response([
+                'status_code' => '201',
+                'transaction_id' => 'trx-race-222',
+                'qr_string' => '000201010212RACE',
+                'actions' => [
+                    [
+                        'name' => 'generate-qr-code',
+                        'url' => 'https://api.sandbox.midtrans.com/v2/qris/trx-race-222/qr-code',
+                    ],
+                ],
+            ], 200),
+            'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
+                'status_code' => '200',
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+                'gross_amount' => '15000.00',
+                'transaction_id' => 'trx-race-222',
+            ], 200),
+        ]);
+
+        $kategori = Kategori::create(['nama_kategori' => 'Roti']);
+        $produk = ProdukRoti::create([
+            'kategori_id' => $kategori->id,
+            'nama_produk' => 'Bagel',
+            'harga_jual' => 15000,
+            'stok_harian' => 4,
+            'is_tersedia' => true,
+        ]);
+
+        $this->postJson(route('publik.checkout.store'), [
+            'nama' => 'Tono',
+            'no_whatsapp' => '081266665555',
+            'metode_pengiriman' => 'ambil_toko',
+            'metode_pembayaran' => 'qris',
+            'items' => [['produk_roti_id' => $produk->id, 'jumlah' => 2]],
+        ])->assertCreated();
+
+        $transaksi = Transaksi::firstOrFail();
+
+        $this->post(route('lacak.batalkan', $transaksi->kode_tracking))
+            ->assertRedirect(route('lacak.berhasil', $transaksi->kode_tracking));
+
+        $transaksi->refresh();
+        $this->assertSame('diproses', $transaksi->status_pesanan);
+        $this->assertSame('dp_lunas', $transaksi->status_pembayaran);
+        $this->assertSame(2, $produk->fresh()->stok_harian);
     }
 }

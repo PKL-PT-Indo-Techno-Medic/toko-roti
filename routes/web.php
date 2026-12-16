@@ -38,6 +38,9 @@ Route::get('/lacak/{kode_tracking}/berhasil', [PublicOrderController::class, 'be
 Route::post('/lacak/{kode_tracking}/bukti-dp', [PublicOrderController::class, 'uploadBuktiDp'])
     ->middleware('throttle:10,1')
     ->name('lacak.upload-dp');
+Route::post('/lacak/{kode_tracking}/batalkan', [PublicOrderController::class, 'batalkanPembayaran'])
+    ->middleware('throttle:10,1')
+    ->name('lacak.batalkan');
 Route::post('/webhook/whatsapp', [WebhookWhatsAppController::class, 'receive']);
 
 

@@ -6,7 +6,10 @@
     <title>Lacak Pesanan {{ $transaksi->nomor_invoice }} - Toko Roti MSA</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <style>body { font-family: 'Inter', Arial, sans-serif; color: #333333; }</style>
+    <style>
+        body { font-family: 'Inter', Arial, sans-serif; color: #333333; }
+        [x-cloak] { display: none !important; }
+    </style>
 </head>
 <body class="bg-gray-50 min-h-screen py-8 px-4">
 <div class="max-w-2xl mx-auto space-y-5">
@@ -41,6 +44,8 @@
                  sisaTeks: 'Menghitung...',
                  expired: false,
                  paid: false,
+                 showCancelModal: false,
+                 cancelling: false,
                  pollingTimer: null,
                  init() {
                      const tick = () => {
@@ -170,6 +175,52 @@
                                 </button>
                             </form>
                         @endif
+                    </div>
+
+                    <!-- Tombol Batalkan Pembayaran & Kembali ke Landing Page dengan Keranjang Tersimpan -->
+                    <div class="pt-4 border-t flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <p class="text-[11px] text-gray-500">
+                            Ingin mengubah roti, jumlah, atau metode pembayaran? Anda dapat membatalkan pembayaran ini dan keranjang Anda tetap tersimpan.
+                        </p>
+                        <button type="button"
+                                @click="showCancelModal = true"
+                                x-bind:disabled="expired || cancelling"
+                                class="shrink-0 px-4 py-2 rounded-lg border border-red-300 text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-xs font-semibold transition">
+                            Batalkan Pembayaran
+                        </button>
+                    </div>
+
+                    <!-- Modal Konfirmasi Pembatalan -->
+                    <div x-show="showCancelModal"
+                         x-cloak
+                         class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+                            <h3 class="text-base font-bold text-[#333333]">Batalkan Pembayaran Ini?</h3>
+                            <p class="text-xs text-gray-600 leading-relaxed">
+                                QRIS untuk pesanan <strong>{{ $transaksi->nomor_invoice }}</strong> akan dibatalkan dan tidak jadi dibayar.
+                                Data pesanan tetap tersimpan di riwayat, dan <strong>seluruh isi keranjang Anda akan dikembalikan</strong> ke halaman utama.
+                            </p>
+
+                            <div class="flex justify-end gap-2 pt-2">
+                                <button type="button"
+                                        @click="showCancelModal = false"
+                                        class="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-semibold text-[#333333]">
+                                    Lanjut Bayar
+                                </button>
+
+                                <form method="POST"
+                                      action="{{ route('lacak.batalkan', $transaksi->kode_tracking) }}"
+                                      @submit="cancelling = true; clearInterval(pollingTimer);">
+                                    @csrf
+                                    <button type="submit"
+                                            x-bind:disabled="cancelling"
+                                            class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:bg-red-300 text-white text-xs font-semibold">
+                                        <span x-show="!cancelling">Ya, Batalkan &amp; Kembali</span>
+                                        <span x-show="cancelling">Membatalkan...</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </template>

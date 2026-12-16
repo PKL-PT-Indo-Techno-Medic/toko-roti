@@ -7,6 +7,7 @@ import { initScrollEffects, refreshScrollEffects, scrollCatalogByStep, scrollToC
 
 const STORAGE_KEYS = {
     CART: 'trmsa_cart_v1',
+    CHECKOUT_DRAFT: 'trmsa_checkout_draft_v1',
     STOCK: 'trmsa_stock_v1',
     ORDERS: 'trmsa_orders_v1',
 };
@@ -215,6 +216,24 @@ export function registerBakeryStore(Alpine) {
                       .filter(Boolean)
                 : [];
             saveJson(STORAGE_KEYS.CART, this.cart);
+
+            // Hydrate customer checkout draft when redirected from payment cancellation
+            const savedDraft = loadJson(STORAGE_KEYS.CHECKOUT_DRAFT, null);
+            if (savedDraft && typeof savedDraft === 'object') {
+                this.checkoutForm = {
+                    ...this.checkoutForm,
+                    nama: savedDraft.nama || this.checkoutForm.nama,
+                    no_whatsapp: savedDraft.no_whatsapp || this.checkoutForm.no_whatsapp,
+                    metode_pengiriman: savedDraft.metode_pengiriman || this.checkoutForm.metode_pengiriman,
+                    alamat: savedDraft.alamat || this.checkoutForm.alamat,
+                    catatan: savedDraft.catatan || this.checkoutForm.catatan,
+                };
+                try {
+                    window.localStorage.removeItem(STORAGE_KEYS.CHECKOUT_DRAFT);
+                } catch {
+                    // Ignore storage errors
+                }
+            }
 
             // Hydrate cart
             if (!initialData) {
@@ -531,6 +550,24 @@ export function registerBakeryStore(Alpine) {
                 this.cart.push({ id: product.id, qty: quantity });
             }
             saveJson(STORAGE_KEYS.CART, this.cart);
+
+            // Hydrate customer checkout draft when redirected from payment cancellation
+            const savedDraft = loadJson(STORAGE_KEYS.CHECKOUT_DRAFT, null);
+            if (savedDraft && typeof savedDraft === 'object') {
+                this.checkoutForm = {
+                    ...this.checkoutForm,
+                    nama: savedDraft.nama || this.checkoutForm.nama,
+                    no_whatsapp: savedDraft.no_whatsapp || this.checkoutForm.no_whatsapp,
+                    metode_pengiriman: savedDraft.metode_pengiriman || this.checkoutForm.metode_pengiriman,
+                    alamat: savedDraft.alamat || this.checkoutForm.alamat,
+                    catatan: savedDraft.catatan || this.checkoutForm.catatan,
+                };
+                try {
+                    window.localStorage.removeItem(STORAGE_KEYS.CHECKOUT_DRAFT);
+                } catch {
+                    // Ignore storage errors
+                }
+            }
             if (product.bisa_dibuat_po && nextQty > product.stok_harian) {
                 this.showToast(
                     `${product.nama_produk} (+${quantity}) ditambahkan (termasuk item perlu dibuat • est. ${product.estimasi_jam} jam).`,
@@ -570,11 +607,47 @@ export function registerBakeryStore(Alpine) {
             }
             entry.qty = next;
             saveJson(STORAGE_KEYS.CART, this.cart);
+
+            // Hydrate customer checkout draft when redirected from payment cancellation
+            const savedDraft = loadJson(STORAGE_KEYS.CHECKOUT_DRAFT, null);
+            if (savedDraft && typeof savedDraft === 'object') {
+                this.checkoutForm = {
+                    ...this.checkoutForm,
+                    nama: savedDraft.nama || this.checkoutForm.nama,
+                    no_whatsapp: savedDraft.no_whatsapp || this.checkoutForm.no_whatsapp,
+                    metode_pengiriman: savedDraft.metode_pengiriman || this.checkoutForm.metode_pengiriman,
+                    alamat: savedDraft.alamat || this.checkoutForm.alamat,
+                    catatan: savedDraft.catatan || this.checkoutForm.catatan,
+                };
+                try {
+                    window.localStorage.removeItem(STORAGE_KEYS.CHECKOUT_DRAFT);
+                } catch {
+                    // Ignore storage errors
+                }
+            }
         },
 
         removeFromCart(productId) {
             this.cart = this.cart.filter((item) => item.id !== productId);
             saveJson(STORAGE_KEYS.CART, this.cart);
+
+            // Hydrate customer checkout draft when redirected from payment cancellation
+            const savedDraft = loadJson(STORAGE_KEYS.CHECKOUT_DRAFT, null);
+            if (savedDraft && typeof savedDraft === 'object') {
+                this.checkoutForm = {
+                    ...this.checkoutForm,
+                    nama: savedDraft.nama || this.checkoutForm.nama,
+                    no_whatsapp: savedDraft.no_whatsapp || this.checkoutForm.no_whatsapp,
+                    metode_pengiriman: savedDraft.metode_pengiriman || this.checkoutForm.metode_pengiriman,
+                    alamat: savedDraft.alamat || this.checkoutForm.alamat,
+                    catatan: savedDraft.catatan || this.checkoutForm.catatan,
+                };
+                try {
+                    window.localStorage.removeItem(STORAGE_KEYS.CHECKOUT_DRAFT);
+                } catch {
+                    // Ignore storage errors
+                }
+            }
         },
 
         openCartDrawer() {
@@ -760,6 +833,24 @@ export function registerBakeryStore(Alpine) {
                 if (data.redirect_url) {
                     this.cart = [];
                     saveJson(STORAGE_KEYS.CART, this.cart);
+
+            // Hydrate customer checkout draft when redirected from payment cancellation
+            const savedDraft = loadJson(STORAGE_KEYS.CHECKOUT_DRAFT, null);
+            if (savedDraft && typeof savedDraft === 'object') {
+                this.checkoutForm = {
+                    ...this.checkoutForm,
+                    nama: savedDraft.nama || this.checkoutForm.nama,
+                    no_whatsapp: savedDraft.no_whatsapp || this.checkoutForm.no_whatsapp,
+                    metode_pengiriman: savedDraft.metode_pengiriman || this.checkoutForm.metode_pengiriman,
+                    alamat: savedDraft.alamat || this.checkoutForm.alamat,
+                    catatan: savedDraft.catatan || this.checkoutForm.catatan,
+                };
+                try {
+                    window.localStorage.removeItem(STORAGE_KEYS.CHECKOUT_DRAFT);
+                } catch {
+                    // Ignore storage errors
+                }
+            }
                     this.checkoutModalOpen = false;
                     window.location.href = data.redirect_url;
                     return;
@@ -786,6 +877,24 @@ export function registerBakeryStore(Alpine) {
 
                 this.cart = [];
                 saveJson(STORAGE_KEYS.CART, this.cart);
+
+            // Hydrate customer checkout draft when redirected from payment cancellation
+            const savedDraft = loadJson(STORAGE_KEYS.CHECKOUT_DRAFT, null);
+            if (savedDraft && typeof savedDraft === 'object') {
+                this.checkoutForm = {
+                    ...this.checkoutForm,
+                    nama: savedDraft.nama || this.checkoutForm.nama,
+                    no_whatsapp: savedDraft.no_whatsapp || this.checkoutForm.no_whatsapp,
+                    metode_pengiriman: savedDraft.metode_pengiriman || this.checkoutForm.metode_pengiriman,
+                    alamat: savedDraft.alamat || this.checkoutForm.alamat,
+                    catatan: savedDraft.catatan || this.checkoutForm.catatan,
+                };
+                try {
+                    window.localStorage.removeItem(STORAGE_KEYS.CHECKOUT_DRAFT);
+                } catch {
+                    // Ignore storage errors
+                }
+            }
 
                 this.checkoutModalOpen = false;
                 this.activeInvoice = data.order;
