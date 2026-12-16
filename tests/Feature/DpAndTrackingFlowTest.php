@@ -734,7 +734,10 @@ class DpAndTrackingFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('is_paid', true)
             ->assertJsonPath('status_pembayaran', 'dp_lunas')
-            ->assertJsonPath('feedback_message', 'Pembayaran QRIS berhasil diverifikasi!');
+            ->assertJsonPath('midtrans_status', 'settlement')
+            ->assertJsonPath('redirect_url', route('lacak.berhasil', $transaksi->kode_tracking))
+            ->assertJsonPath('berhasil_url', route('lacak.berhasil', $transaksi->kode_tracking))
+            ->assertJsonPath('feedback_message', 'Pembayaran berhasil terverifikasi!');
 
         // WA struk_pembelian memuat profil toko terbaru & rincian item
         $waLunas = WhatsappLog::where('transaksi_id', $transaksi->id)

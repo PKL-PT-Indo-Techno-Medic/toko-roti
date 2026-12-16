@@ -1,10 +1,218 @@
+@php
+    $isDiantar = ($transaksi->metode_pengiriman ?? 'ambil_toko') === 'diantar';
+    $initialLabel = match ($transaksi->status_pesanan) {
+        'menunggu_dp'   => 'Menunggu Pembayaran DP',
+        'masuk_antrean' => 'Masuk Antrean Dapur',
+        'diproses'      => $isDiantar ? 'Persiapan & Baking' : 'Sedang Dibuat',
+        'siap_diambil'  => 'Ready / Siap Diambil',
+        'dikirim'       => 'Sedang Diantar Kurir',
+        'selesai'       => 'Selesai',
+        'batal'         => 'Dibatalkan',
+        default         => ucfirst((string) $transaksi->status_pesanan),
+    };
+    $initialIsPaid = in_array($transaksi->status_pembayaran, ['dp_lunas', 'lunas'], true)
+        || in_array($transaksi->status_pesanan, ['masuk_antrean', 'diproses', 'siap_diambil', 'dikirim', 'selesai'], true);
+
+    $trackerConfig = [
+        'invoice'              => $transaksi->nomor_invoice,
+        'initialStatus'        => $transaksi->status_pesanan,
+        'initialPaymentStatus' => $transaksi->status_pembayaran,
+        'initialLabel'         => $initialLabel,
+        'initialIsPaid'        => $initialIsPaid,
+        'nominalDp'            => 'Rp '.number_format((float) $transaksi->nominal_dp, 0, ',', '.'),
+        'paidAt'               => ($transaksi->dp_paid_at ?? $transaksi->updated_at ?? now())->format('d M Y, H:i').' WIB',
+        'waktuAmbil'           => $transaksi->waktu_ambil ? $transaksi->waktu_ambil->format('d M Y, H:i').' WIB' : '',
+        'deadlineIso'          => $transaksi->batas_bayar_dp?->toIso8601String(),
+        'cekStatusUrl'         => route('lacak.cek-status', $transaksi->kode_tracking),
+        'berhasilUrl'          => route('lacak.berhasil', $transaksi->kode_tracking),
+    ];
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="tracker-config" content="{{ json_encode($trackerConfig, JSON_THROW_ON_ERROR) }}">
     <title>Lacak &amp; Pembayaran {{ $transaksi->nomor_invoice }} - Toko Roti MSA</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+    window.__TRACKER_CFG__ = JSON.parse(
+        document.querySelector('meta[name="tracker-config"]')?.getAttribute('content') || '{}'
+    );
+
+    window.orderTracker = function () {
+        const cfg = window.__TRACKER_CFG__;
+        const seenKey = 'msa_paid_modal_seen_' + cfg.invoice;
+
+        return {
+            statusPesanan: cfg.initialStatus,
+            statusPembayaran: cfg.initialPaymentStatus,
+            statusLabel: cfg.initialLabel,
+            isPaid: cfg.initialIsPaid,
+            waktuAmbil: cfg.waktuAmbil,
+            berhasilUrl: cfg.berhasilUrl,
+            deadline: cfg.deadlineIso ? new Date(cfg.deadlineIso).getTime() : null,
+            sisaTeks: '05:00',
+            expired: false,
+            checking: false,
+            pendingForceRetry: false,
+            showSuccessModal: false,
+            showCancelModal: false,
+            cancelling: false,
+            paidMeta: { nominalDp: cfg.nominalDp, paidAt: cfg.paidAt },
+            toast: { show: false, type: 'info', message: '', timer: null },
+            pollingTimer: null,
+            countdownTimer: null,
+
+            init() {
+                // Jika webhook sudah melunasi sebelum halaman dibuka, tetap tampilkan Modal Sukses 1x!
+                if (this.isPaid && !sessionStorage.getItem(seenKey)) {
+                    this.showSuccessModal = true;
+                }
+
+                if (this.statusPesanan === 'menunggu_dp' && this.deadline) {
+                    this.startCountdown();
+                }
+
+                if (!['selesai', 'batal'].includes(this.statusPesanan)) {
+                    this.startPolling();
+                }
+
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden) {
+                        this.stopPolling();
+                    } else if (!['selesai', 'batal'].includes(this.statusPesanan)) {
+                        this.cekStatus(this.statusPesanan === 'menunggu_dp');
+                        this.startPolling();
+                    }
+                });
+            },
+
+            startCountdown() {
+                const tick = () => {
+                    const diff = this.deadline - Date.now();
+                    if (diff <= 0) {
+                        this.sisaTeks = '00:00';
+                        this.expired = true;
+                        clearInterval(this.countdownTimer);
+                        this.cekStatus(true);
+                        return;
+                    }
+                    const m = Math.floor(diff / 60000);
+                    const s = Math.floor((diff % 60000) / 1000);
+                    this.sisaTeks = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                };
+                tick();
+                this.countdownTimer = setInterval(tick, 1000);
+            },
+
+            startPolling() {
+                this.stopPolling();
+                const intervalMs = this.statusPesanan === 'menunggu_dp' ? 3000 : 10000;
+                this.pollingTimer = setInterval(() => this.cekStatus(false), intervalMs);
+            },
+
+            stopPolling() {
+                if (this.pollingTimer) {
+                    clearInterval(this.pollingTimer);
+                    this.pollingTimer = null;
+                }
+            },
+
+            showToast(message, type = 'info') {
+                clearTimeout(this.toast.timer);
+                this.toast = {
+                    show: true,
+                    type,
+                    message,
+                    timer: setTimeout(() => { this.toast.show = false; }, 5000)
+                };
+            },
+
+            async cekStatus(force = false) {
+                // Jika sedang auto-poll lalu user klik tombol manual, antrekan agar klik tidak hilang!
+                if (this.checking) {
+                    if (force) this.pendingForceRetry = true;
+                    return;
+                }
+
+                this.checking = true;
+
+                try {
+                    const url = `${cfg.cekStatusUrl}?force=${force ? 1 : 0}&_t=${Date.now()}`;
+                    const res = await fetch(url, {
+                        method: 'GET',
+                        cache: 'no-store',
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+
+                    if (!res.ok) {
+                        if (force) this.showToast(`Gagal mengecek status (HTTP ${res.status}). Coba lagi.`, 'warning');
+                        return;
+                    }
+
+                    const data = await res.json();
+                    const statusSebelumnya = this.statusPesanan;
+                    const sebelumnyaBelumBayar = !this.isPaid;
+
+                    this.statusPesanan = data.status_pesanan;
+                    this.statusPembayaran = data.status_pembayaran;
+                    this.statusLabel = data.status_label;
+                    if (data.waktu_ambil_formatted) this.waktuAmbil = data.waktu_ambil_formatted;
+
+                    // 1. Pembayaran baru terverifikasi -> tutup QRIS & munculkan Floating Modal Sukses
+                    if (data.is_paid && (sebelumnyaBelumBayar || !sessionStorage.getItem(seenKey))) {
+                        this.isPaid = true;
+                        this.paidMeta = {
+                            nominalDp: data.nominal_dp_formatted || this.paidMeta.nominalDp,
+                            paidAt: data.dp_paid_at_formatted || this.paidMeta.paidAt
+                        };
+                        this.showCancelModal = false;
+                        this.showSuccessModal = true;
+                        clearInterval(this.countdownTimer);
+                        this.startPolling();
+                        return;
+                    }
+
+                    // 2. Pesanan dibatalkan / kedaluwarsa
+                    if (data.is_cancelled && statusSebelumnya !== 'batal') {
+                        this.stopPolling();
+                        clearInterval(this.countdownTimer);
+                        this.showToast('Pesanan telah dibatalkan atau melewati batas waktu pembayaran.', 'warning');
+                        setTimeout(() => window.location.reload(), 1500);
+                        return;
+                    }
+
+                    // 3. Update status dapur / kurir dari kasir
+                    if (statusSebelumnya !== data.status_pesanan) {
+                        this.showToast(`Status pesanan diperbarui: ${data.status_label}`, 'success');
+                        if (data.status_pesanan === 'selesai') this.stopPolling();
+                        return;
+                    }
+
+                    // 4. Klik manual saat masih pending
+                    if (force && data.feedback_message) {
+                        this.showToast(data.feedback_message, 'warning');
+                    }
+                } catch (e) {
+                    if (force) this.showToast('Koneksi bermasalah. Periksa internet Anda lalu coba lagi.', 'warning');
+                } finally {
+                    this.checking = false;
+                    if (this.pendingForceRetry) {
+                        this.pendingForceRetry = false;
+                        this.cekStatus(true);
+                    }
+                }
+            },
+
+            tutupModalSukses() {
+                // Tutup mulus di halaman yang sama TANPA reload paksa
+                sessionStorage.setItem(seenKey, '1');
+                this.showSuccessModal = false;
+            }
+        };
+    };
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         body { font-family: 'Inter', Arial, sans-serif; color: #333333; }
@@ -17,31 +225,7 @@
         .animate-pop { animation: popIn 0.35s ease-out forwards; }
     </style>
 </head>
-@php
-    $initialLabel = match ($transaksi->status_pesanan) {
-        'menunggu_dp'   => 'Menunggu Pembayaran DP',
-        'masuk_antrean' => 'Masuk Antrean Dapur',
-        'diproses'      => ($transaksi->metode_pengiriman === 'diantar' ? 'Persiapan & Baking' : 'Sedang Dibuat'),
-        'siap_diambil'  => 'Ready / Siap Diambil',
-        'dikirim'       => 'Sedang Diantar Kurir',
-        'selesai'       => 'Selesai',
-        'batal'         => 'Dibatalkan',
-        default         => ucfirst((string) $transaksi->status_pesanan),
-    };
-
-    $trackerConfig = [
-        'initialStatus' => $transaksi->status_pesanan,
-        'initialPaymentStatus' => $transaksi->status_pembayaran,
-        'initialLabel' => $initialLabel,
-        'waktuAmbil' => $transaksi->waktu_ambil ? $transaksi->waktu_ambil->format('d M Y, H:i').' WIB' : '',
-        'deadlineIso' => $transaksi->batas_bayar_dp?->toIso8601String(),
-        'cekStatusUrl' => route('lacak.cek-status', $transaksi->kode_tracking),
-        'berhasilUrl' => route('lacak.berhasil', $transaksi->kode_tracking),
-    ];
-@endphp
-<body class="bg-gray-50 min-h-screen py-8 px-4 pb-24"
-      data-tracker-config="{{ json_encode($trackerConfig, JSON_THROW_ON_ERROR) }}"
-      x-data="orderTracker()">
+<body class="bg-gray-50 min-h-screen py-8 px-4 pb-24" x-data="orderTracker()">
 
 <!-- 1. FLOATING TOAST NOTIFIKASI LIVE (Pojok Kanan Atas) -->
 <div x-show="toast.show"
@@ -367,161 +551,5 @@
         <a href="{{ url('/') }}" class="text-xs text-[#1659A7] hover:underline">&larr; Kembali ke Katalog Toko Roti</a>
     </div>
 </div>
-
-<script>
-function orderTracker() {
-    const cfg = JSON.parse(document.body.dataset.trackerConfig || '{}');
-
-    return {
-        statusPesanan: cfg.initialStatus,
-        statusPembayaran: cfg.initialPaymentStatus,
-        statusLabel: cfg.initialLabel,
-        isPaid: ['dp_lunas', 'lunas'].includes(cfg.initialPaymentStatus) && !['menunggu_dp', 'batal'].includes(cfg.initialStatus),
-        waktuAmbil: cfg.waktuAmbil || '',
-        berhasilUrl: cfg.berhasilUrl,
-        deadline: cfg.deadlineIso ? new Date(cfg.deadlineIso).getTime() : null,
-        sisaTeks: '05:00',
-        expired: false,
-        checking: false,
-        showSuccessModal: false,
-        showCancelModal: false,
-        cancelling: false,
-        paidMeta: { nominalDp: '', paidAt: '' },
-        toast: { show: false, type: 'info', message: '', timer: null },
-        pollingTimer: null,
-        countdownTimer: null,
-
-        init() {
-            if (this.statusPesanan === 'menunggu_dp' && this.deadline) {
-                this.startCountdown();
-            }
-
-            if (!['selesai', 'batal'].includes(this.statusPesanan)) {
-                this.startPolling();
-            }
-
-            // Optimasi Page Visibility API: jeda saat pindah ke aplikasi DANA, cek instan saat balik!
-            document.addEventListener('visibilitychange', () => {
-                if (document.hidden) {
-                    this.stopPolling();
-                } else if (!['selesai', 'batal'].includes(this.statusPesanan)) {
-                    this.cekStatus(this.statusPesanan === 'menunggu_dp');
-                    this.startPolling();
-                }
-            });
-        },
-
-        startCountdown() {
-            const tick = () => {
-                const diff = this.deadline - Date.now();
-                if (diff <= 0) {
-                    this.sisaTeks = '00:00';
-                    this.expired = true;
-                    clearInterval(this.countdownTimer);
-                    this.cekStatus(true);
-                    return;
-                }
-                const m = Math.floor(diff / 60000);
-                const s = Math.floor((diff % 60000) / 1000);
-                this.sisaTeks = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-            };
-            tick();
-            this.countdownTimer = setInterval(tick, 1000);
-        },
-
-        startPolling() {
-            this.stopPolling();
-            // 3 detik saat menunggu DP, 10 detik saat memantau progres dapur/pengantaran
-            const intervalMs = this.statusPesanan === 'menunggu_dp' ? 3000 : 10000;
-            this.pollingTimer = setInterval(() => this.cekStatus(false), intervalMs);
-        },
-
-        stopPolling() {
-            if (this.pollingTimer) {
-                clearInterval(this.pollingTimer);
-                this.pollingTimer = null;
-            }
-        },
-
-        showToast(message, type = 'info') {
-            clearTimeout(this.toast.timer);
-            this.toast = { show: true, type, message, timer: setTimeout(() => { this.toast.show = false; }, 5000) };
-        },
-
-        async cekStatus(force = false) {
-            if (this.checking) return;
-            this.checking = true;
-
-            try {
-                const url = `${cfg.cekStatusUrl}?force=${force ? 1 : 0}&_t=${Date.now()}`;
-                const res = await fetch(url, {
-                    method: 'GET',
-                    cache: 'no-store',
-                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
-                });
-
-                if (!res.ok) {
-                    if (force) this.showToast('Koneksi sibuk, silakan coba tekan lagi dalam 2 detik.', 'warning');
-                    return;
-                }
-
-                const data = await res.json();
-                const statusSebelumnya = this.statusPesanan;
-                const sebelumnyaBelumBayar = !this.isPaid;
-
-                this.statusPesanan = data.status_pesanan;
-                this.statusPembayaran = data.status_pembayaran;
-                this.statusLabel = data.status_label;
-                if (data.waktu_ambil_formatted) this.waktuAmbil = data.waktu_ambil_formatted;
-
-                // KONDISI 1: Pembayaran BARU SAJA TERVERIFIKASI SUKSES -> Tampilkan Floating Modal Sukses di halaman ini!
-                if (sebelumnyaBelumBayar && data.is_paid) {
-                    this.isPaid = true;
-                    this.paidMeta = {
-                        nominalDp: data.nominal_dp_formatted,
-                        paidAt: data.dp_paid_at_formatted
-                    };
-                    this.showCancelModal = false;
-                    this.showSuccessModal = true;
-                    clearInterval(this.countdownTimer);
-                    this.startPolling(); // Turunkan ritme ke 10 detik untuk pantau status dapur
-                    return;
-                }
-
-                // KONDISI 2: Pesanan dibatalkan / kedaluwarsa
-                if (data.is_cancelled && statusSebelumnya !== 'batal') {
-                    this.stopPolling();
-                    clearInterval(this.countdownTimer);
-                    this.showToast('Pesanan telah dibatalkan / melewati batas waktu bayar.', 'warning');
-                    setTimeout(() => window.location.reload(), 1500);
-                    return;
-                }
-
-                // KONDISI 3: Perubahan status dapur / pengantaran oleh Kasir (Baking / Ready / Diantar / Selesai)
-                if (statusSebelumnya !== data.status_pesanan) {
-                    this.showToast(`Status pesanan diperbarui: ${data.status_label}`, 'success');
-                    if (data.status_pesanan === 'selesai') this.stopPolling();
-                    return;
-                }
-
-                // KONDISI 4: Klik manual saat masih pending -> beri umpan balik jelas lewat Toast
-                if (force && data.feedback_message) {
-                    this.showToast(data.feedback_message, 'warning');
-                }
-            } catch (e) {
-                if (force) this.showToast('Gagal terhubung ke server. Periksa koneksi internet Anda.', 'warning');
-            } finally {
-                this.checking = false;
-            }
-        },
-
-        tutupModalSukses() {
-            this.showSuccessModal = false;
-            // Muat ulang ringan agar seluruh tampilan Blade (detail pembayaran, tombol struk) 100% sinkron
-            window.location.reload();
-        }
-    };
-}
-</script>
 </body>
 </html>

@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -310,14 +311,10 @@ class PublicOrderController extends Controller
 
         $isForce = $request->boolean('force');
         $feedback = null;
+        $midtransRawStatus = null;
 
-        // 1. Jika masih menunggu_dp & metode QRIS, lakukan Server-Side Active Sync ke Midtrans
-        if (
-            $transaksi->status_pesanan === 'menunggu_dp'
-            && $transaksi->metode_pembayaran === 'qris'
-            && (! empty($transaksi->qris_url) || ! empty($transaksi->midtrans_transaction_id))
-        ) {
-            // Pisahkan cooldown: 2 detik untuk klik tombol manual, 5 detik untuk auto-polling latar belakang
+        // 1. Cek aktif ke Midtrans selama status masih menunggu_dp, metode QRIS, dan Midtrans terkonfigurasi
+        if ($transaksi->status_pesanan === 'menunggu_dp' && $transaksi->metode_pembayaran === 'qris' && $midtransService->isConfigured()) {
             $lockKey = $isForce
                 ? "midtrans_force_lock.{$transaksi->id}"
                 : "midtrans_auto_lock.{$transaksi->id}";
@@ -327,49 +324,71 @@ class PublicOrderController extends Controller
                 $remote = $midtransService->fetchTransactionStatus($transaksi->nomor_invoice);
 
                 if ($remote) {
+                    $statusCode = (string) data_get($remote, 'status_code', '');
                     $remoteStatus = (string) data_get($remote, 'transaction_status', '');
                     $remoteAmount = (string) data_get($remote, 'gross_amount', '0');
                     $remoteTrxId = (string) data_get($remote, 'transaction_id', '');
                     $remoteFraud = (string) data_get($remote, 'fraud_status', 'accept');
+                    $midtransRawStatus = $remoteStatus ?: "code_{$statusCode}";
 
-                    if (
-                        in_array($remoteStatus, ['settlement', 'capture'], true)
-                        && $remoteFraud === 'accept'
-                        && $midtransService->isAmountValid($transaksi, $remoteAmount)
-                    ) {
-                        $transaksi = $orderStatusService->confirmDpPaid(
-                            $transaksi,
-                            null,
-                            $isForce ? 'manual_force_sync_midtrans' : 'active_sync_midtrans',
-                            midtransTransactionId: $remoteTrxId
-                        );
-                        $feedback = 'Pembayaran QRIS berhasil diverifikasi!';
+                    if (in_array($remoteStatus, ['settlement', 'capture'], true) && $remoteFraud === 'accept') {
+                        if ($midtransService->isAmountValid($transaksi, $remoteAmount)) {
+                            $transaksi = $orderStatusService->confirmDpPaid(
+                                $transaksi,
+                                null,
+                                $isForce ? 'manual_force_sync' : 'auto_sync_midtrans',
+                                midtransTransactionId: $remoteTrxId
+                            );
+                            $feedback = 'Pembayaran berhasil terverifikasi!';
+                        } else {
+                            Log::warning('Midtrans settlement tetapi nominal tidak sama persis', [
+                                'invoice' => $transaksi->nomor_invoice,
+                                'expected' => $transaksi->nominal_dp,
+                                'received' => $remoteAmount,
+                            ]);
+                            $feedback = 'Pembayaran terdeteksi, sedang menunggu penyesuaian nominal oleh kasir.';
+                        }
                     } elseif (in_array($remoteStatus, ['expire', 'cancel', 'deny'], true)) {
                         $transaksi = $orderStatusService->updateStatus(
                             $transaksi,
                             'batal',
                             null,
-                            'active_sync_expire'
+                            'sync_midtrans_expired'
                         );
-                        $feedback = 'Waktu pembayaran QRIS telah berakhir atau dibatalkan.';
-                    } elseif ($isForce) {
-                        $feedback = 'Pembayaran belum masuk (status: pending). Selesaikan pembayaran di aplikasi e-Wallet/m-Banking Anda, lalu cek lagi.';
+                        $feedback = 'Waktu pembayaran telah berakhir atau dibatalkan.';
+                    } elseif ($statusCode === '404') {
+                        if ($isForce) {
+                            $feedback = 'Menunggu pembayaran masuk. Pastikan Anda sudah menyelesaikan transaksi di aplikasi pembayaran.';
+                        }
+                    } else {
+                        if (! in_array($statusCode, ['200', '201', ''], true)) {
+                            Log::warning('Midtrans status check mengembalikan kode tidak standar', [
+                                'invoice' => $transaksi->nomor_invoice,
+                                'status_code' => $statusCode,
+                                'raw' => $remote,
+                            ]);
+                        }
+                        if ($isForce) {
+                            $feedback = "Status pembayaran saat ini masih menunggu ({$midtransRawStatus}). Coba lagi beberapa detik setelah transfer berhasil.";
+                        }
                     }
                 } elseif ($isForce) {
-                    $feedback = 'Sedang menyinkronkan dengan server pembayaran. Coba beberapa detik lagi.';
+                    $feedback = 'Tidak dapat terhubung ke server pembayaran saat ini. Silakan coba lagi sebentar.';
                 }
             } elseif ($isForce) {
-                $feedback = 'Pengecekan baru saja dilakukan. Mohon tunggu 2 detik.';
+                $feedback = 'Baru saja dicek. Mohon tunggu 2 detik lalu tekan lagi.';
             }
         } elseif ($isForce && $transaksi->status_pembayaran === 'menunggu_verifikasi_dp') {
-            $feedback = 'Screenshot bukti transfer sudah kami terima dan sedang diverifikasi oleh kasir.';
+            $feedback = 'Bukti transfer Anda sudah masuk dan sedang diverifikasi oleh kasir.';
+        } elseif ($isForce && $transaksi->metode_pembayaran === 'transfer' && $transaksi->status_pesanan === 'menunggu_dp') {
+            $feedback = 'Silakan transfer sesuai nominal DP lalu unggah screenshot bukti pembayaran.';
         }
 
-        // Muat ulang data terbaru dari database agar selalu konsisten
         $transaksi->refresh();
 
+        // Definisi tunggal "Sudah Bayar" yang konsisten di seluruh sistem
         $isPaid = in_array($transaksi->status_pembayaran, ['dp_lunas', 'lunas'], true)
-            && ! in_array($transaksi->status_pesanan, ['menunggu_dp', 'batal'], true);
+            || in_array($transaksi->status_pesanan, ['masuk_antrean', 'diproses', 'siap_diambil', 'dikirim', 'selesai'], true);
 
         $isDiantar = ($transaksi->metode_pengiriman ?? 'ambil_toko') === 'diantar';
         $statusLabel = match ($transaksi->status_pesanan) {
@@ -383,6 +402,8 @@ class PublicOrderController extends Controller
             default => ucfirst((string) $transaksi->status_pesanan),
         };
 
+        $berhasilUrl = route('lacak.berhasil', $transaksi->kode_tracking);
+
         return response()->json([
             'status_pesanan' => $transaksi->status_pesanan,
             'status_label' => $statusLabel,
@@ -390,11 +411,13 @@ class PublicOrderController extends Controller
             'is_paid' => $isPaid,
             'is_cancelled' => $transaksi->status_pesanan === 'batal',
             'nominal_dp_formatted' => 'Rp '.number_format((float) $transaksi->nominal_dp, 0, ',', '.'),
-            'dp_paid_at_formatted' => ($transaksi->dp_paid_at ?? now())->format('d M Y, H:i').' WIB',
+            'dp_paid_at_formatted' => ($transaksi->dp_paid_at ?? $transaksi->updated_at ?? now())->format('d M Y, H:i').' WIB',
             'waktu_ambil_formatted' => $transaksi->waktu_ambil?->format('d M Y, H:i').' WIB',
             'info_operasional' => $transaksi->info_operasional,
             'feedback_message' => $feedback,
-            'berhasil_url' => route('lacak.berhasil', $transaksi->kode_tracking),
+            'midtrans_status' => $midtransRawStatus,
+            'redirect_url' => $isPaid ? $berhasilUrl : null,
+            'berhasil_url' => $berhasilUrl,
         ])->withHeaders([
             'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
             'Pragma' => 'no-cache',

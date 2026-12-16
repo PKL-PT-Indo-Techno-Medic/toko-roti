@@ -278,6 +278,7 @@ class OrderStatusService
 
     /**
      * Builder Pesan WhatsApp Fonnte yang terpusat via WhatsAppMessageFormatter.
+     * Wajib berjalan SETELAH commit DB dan dibungkus try/catch (KnF.13).
      */
     private function dispatchStatusWhatsApp(
         Transaksi $trx,
@@ -290,13 +291,31 @@ class OrderStatusService
             return;
         }
 
-        [$jenisPesan, $isiPesan] = app(WhatsAppMessageFormatter::class)
-            ->untukStatus($trx, $status, $actor, $dpBaruLunas);
+        $transaksiId = $trx->id;
+        $actorId = $actor?->id;
 
-        if ($jenisPesan && $isiPesan) {
-            DB::afterCommit(function () use ($trx, $nomorWa, $jenisPesan, $isiPesan) {
-                SendWhatsAppJob::dispatch($trx->id, $nomorWa, $jenisPesan, $isiPesan);
-            });
-        }
+        DB::afterCommit(function () use ($transaksiId, $nomorWa, $status, $actorId, $dpBaruLunas) {
+            try {
+                $freshTrx = Transaksi::with(['pelanggan', 'user', 'detailTransaksis.produkRoti'])->find($transaksiId);
+                if (! $freshTrx) {
+                    return;
+                }
+
+                $actorObj = $actorId ? User::find($actorId) : null;
+
+                [$jenisPesan, $isiPesan] = app(WhatsAppMessageFormatter::class)
+                    ->untukStatus($freshTrx, $status, $actorObj, $dpBaruLunas);
+
+                if ($jenisPesan && $isiPesan) {
+                    SendWhatsAppJob::dispatch($freshTrx->id, $nomorWa, $jenisPesan, $isiPesan);
+                }
+            } catch (\Throwable $e) {
+                Log::error('Gagal menyusun atau mendispatch notifikasi WhatsApp', [
+                    'transaksi_id' => $transaksiId,
+                    'status' => $status,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 }
