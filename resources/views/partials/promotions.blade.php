@@ -22,7 +22,7 @@
                 </div>
 
                 <!-- Visual matching each card variant in Figma -->
-                <div class="shrink-0 self-end pointer-events-none">
+                <div data-promo-media class="shrink-0 self-end pointer-events-none will-change-transform">
                     <template x-if="promo.id === 'promo-1'">
                         <picture>
                             <source :srcset="webpSrc(promo.image)" type="image/webp">
@@ -54,11 +54,11 @@
                             <img
                                 :src="webpSrc(promo.image)"
                                 :alt="promo.image_alt"
-                                width="122"
-                                height="122"
+                                width="132"
+                                height="132"
                                 loading="lazy"
                                 decoding="async"
-                                class="w-[122px] h-[122px] object-cover rounded-[10px] -mb-1 -mr-1"
+                                class="w-[126px] h-[126px] object-contain"
                             >
                         </picture>
                     </template>

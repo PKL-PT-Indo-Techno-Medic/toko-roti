@@ -25,7 +25,7 @@
                     Checkout Pemesanan Mandiri
                 </h3>
                 <p class="text-[13px] text-[#fff47b]">
-                    Toko Roti Makmur Sejahtera Abadi &bull; Tanpa akun, struk terkirim ke WhatsApp
+                    Toko Roti Makmur Sejahtera Abadi — Struk terkirim ke WhatsApp
                 </p>
             </div>
             <button

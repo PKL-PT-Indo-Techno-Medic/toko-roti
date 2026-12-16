@@ -132,13 +132,13 @@
             </button>
         </div>
 
-        <!-- Horizontal Scroll Track (Pinned horizontal scroll on >=768px, touch swipe on <768px) -->
+        <!-- Horizontal Scroll Track (Smooth horizontal drag, swipe, or arrow scroll on all viewports) -->
         <div
             x-show="!catalogLoading && !catalogError && filteredProducts.length > 0"
             data-catalog-viewport
-            class="mt-[36px] md:mt-[44px] overflow-x-auto snap-x snap-mandatory no-scrollbar md:overflow-hidden motion-reduce:overflow-x-auto pb-2 md:pb-0"
+            class="mt-[36px] md:mt-[44px] overflow-x-auto no-scrollbar overscroll-x-contain pb-2 select-none cursor-grab active:cursor-grabbing"
         >
-            <div data-catalog-track class="flex flex-nowrap gap-[20px] lg:gap-[29px] items-start w-max will-change-transform">
+            <div data-catalog-track class="flex flex-nowrap gap-[20px] lg:gap-[29px] items-start w-max">
                 <template x-for="product in filteredProducts" :key="product.id">
                     <article
                         class="w-[292px] sm:w-[332px] lg:w-[394px] shrink-0 snap-start flex flex-col gap-[20px]"
@@ -147,8 +147,8 @@
                             <!-- Top Meta Row: Daily Stock (SKPL REQ-3.1) & Price -->
                             <div class="w-full flex items-center justify-between gap-2">
                                 <span
-                                    class="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-medium border"
-                                    :class="isProductAvailable(product) ? 'bg-white text-[#421b11] border-black/10' : 'bg-[#fdecea] text-[#c62828] border-[#f3b6b2] font-semibold'"
+                                    class="inline-flex items-center text-[14px] font-medium"
+                                    :class="isProductAvailable(product) ? 'text-[#421b11]' : 'text-[#c62828] font-semibold'"
                                 >
                                     <template x-if="isProductAvailable(product)">
                                         <span>Stok: <span x-text="product.stok_harian"></span></span>
@@ -223,7 +223,7 @@
         <div class="mt-6 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#545454]">
             <p>
                 Menampilkan <strong class="text-black" x-text="filteredProducts.length"></strong> varian panggangan.
-                <span class="hidden md:inline">Gulir halaman atau gunakan tombol panah untuk melihat semua varian.</span>
+                <span class="hidden md:inline">Geser kartu ke samping atau gunakan tombol panah untuk melihat semua varian.</span>
                 <span class="md:hidden">Geser kartu ke samping untuk melihat varian lainnya.</span>
             </p>
             <div class="flex items-center gap-3">

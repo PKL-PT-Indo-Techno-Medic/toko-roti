@@ -31,8 +31,8 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-center">
                 <div class="bg-[#f8f8f8] rounded-[20px] p-6 h-[280px] sm:h-[320px] flex items-center justify-center relative">
                     <span
-                        class="absolute top-4 left-4 inline-flex items-center px-3 py-1 rounded-full text-[13px] font-medium border"
-                        :class="isProductAvailable(selectedProduct) ? 'bg-white text-[#421b11] border-black/10' : 'bg-[#fdecea] text-[#c62828] border-[#f3b6b2] font-semibold'"
+                        class="absolute top-4 left-4 inline-flex items-center text-[14px] font-medium"
+                        :class="isProductAvailable(selectedProduct) ? 'text-[#421b11]' : 'text-[#c62828] font-semibold'"
                     >
                         <template x-if="isProductAvailable(selectedProduct)">
                             <span>Sisa Stok: <span x-text="selectedProduct.stok_harian"></span></span>

@@ -37,7 +37,7 @@
                         <h3 id="invoice-modal-title" class="mt-2 text-[24px] font-semibold tracking-[-0.5px] text-black">
                             Invoice <span class="text-[#f85322]" x-text="activeInvoice.nomor_invoice"></span>
                         </h3>
-                        <p class="text-[13px] text-[#545454]" x-text="'Toko Roti Makmur Sejahtera Abadi • ' + activeInvoice.created_at"></p>
+                        <p class="text-[13px] text-[#545454]" x-text="'Toko Roti Makmur Sejahtera Abadi — ' + activeInvoice.created_at"></p>
                     </div>
 
                     <span
