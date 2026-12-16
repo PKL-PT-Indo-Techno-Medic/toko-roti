@@ -97,6 +97,11 @@ export function registerBakeryStore(Alpine) {
         categories: Array.isArray(initialData?.categories)
             ? initialData.categories
             : categoriesData.filter((c) => !c.deleted_at),
+        storeSettings: {
+            jam_buka: initialData?.storeSettings?.jam_buka || '07:00',
+            jam_tutup: initialData?.storeSettings?.jam_tutup || '21:00',
+            estimasi_default_jam: Number(initialData?.storeSettings?.estimasi_default_jam) || 5,
+        },
         products: [],
         recentInvoiceCodes: Array.isArray(initialData?.recentInvoiceCodes)
             ? initialData.recentInvoiceCodes
@@ -168,6 +173,8 @@ export function registerBakeryStore(Alpine) {
                     ...p,
                     stok_harian: Math.max(0, Number(p.stok_harian) || 0),
                     harga_jual: Number(p.harga_jual) || 0,
+                    estimasi_jam: Number(p.estimasi_jam) || this.storeSettings.estimasi_default_jam,
+                    bisa_dibuat_po: p.bisa_dibuat_po !== undefined ? Boolean(p.bisa_dibuat_po) : true,
                     image: p.image || '/assets/figma/product-sourdough-bread.webp',
                     alt: p.alt || p.nama_produk,
                 }));
@@ -183,22 +190,28 @@ export function registerBakeryStore(Alpine) {
                         return {
                             ...p,
                             stok_harian: Math.max(0, stok),
+                            estimasi_jam: Number(p.estimasi_jam_buat) || this.storeSettings.estimasi_default_jam,
+                            bisa_dibuat_po: p.bisa_dibuat_po !== undefined ? Boolean(p.bisa_dibuat_po) : true,
                             image: this.webpSrc(asset.image || '/assets/figma/product-sourdough-bread.webp'),
                             alt: asset.alt || p.nama_produk,
                         };
                     });
             }
 
-            // Hydrate cart (sanitized against current stock)
+            // Hydrate cart (sanitized against availability & PO setting)
             const savedCart = loadJson(STORAGE_KEYS.CART, []);
             this.cart = Array.isArray(savedCart)
                 ? savedCart
                       .map((item) => {
                           const prod = this.products.find((p) => p.id === item.id);
-                          if (!prod || !prod.is_tersedia || prod.stok_harian <= 0) return null;
+                          if (!prod || !this.isProductAvailable(prod)) return null;
+                          const rawQty = Math.max(1, Number(item.qty) || 1);
+                          const qty = prod.bisa_dibuat_po
+                              ? Math.min(rawQty, 100)
+                              : Math.min(rawQty, prod.stok_harian);
                           return {
                               id: prod.id,
-                              qty: Math.min(Math.max(1, Number(item.qty) || 1), prod.stok_harian),
+                              qty,
                           };
                       })
                       .filter(Boolean)
@@ -342,8 +355,14 @@ export function registerBakeryStore(Alpine) {
             }
         },
 
+        productStatus(product) {
+            if (!product || !product.is_tersedia) return 'habis';
+            if (Number(product.stok_harian) > 0) return 'tersedia';
+            return product.bisa_dibuat_po ? 'perlu_dibuat' : 'habis';
+        },
+
         isProductAvailable(product) {
-            return Boolean(product && product.is_tersedia && Number(product.stok_harian) > 0);
+            return this.productStatus(product) !== 'habis';
         },
 
         getCartQty(productId) {
@@ -398,11 +417,20 @@ export function registerBakeryStore(Alpine) {
                 if (Array.isArray(data.categories)) {
                     this.categories = data.categories;
                 }
+                if (data.storeSettings) {
+                    this.storeSettings = {
+                        jam_buka: data.storeSettings.jam_buka || this.storeSettings.jam_buka,
+                        jam_tutup: data.storeSettings.jam_tutup || this.storeSettings.jam_tutup,
+                        estimasi_default_jam: Number(data.storeSettings.estimasi_default_jam) || this.storeSettings.estimasi_default_jam,
+                    };
+                }
                 if (Array.isArray(data.products)) {
                     this.products = data.products.map((p) => ({
                         ...p,
                         stok_harian: Math.max(0, Number(p.stok_harian) || 0),
                         harga_jual: Number(p.harga_jual) || 0,
+                        estimasi_jam: Number(p.estimasi_jam) || this.storeSettings.estimasi_default_jam,
+                        bisa_dibuat_po: p.bisa_dibuat_po !== undefined ? Boolean(p.bisa_dibuat_po) : true,
                         image: p.image || '/assets/figma/product-sourdough-bread.png',
                         alt: p.alt || p.nama_produk,
                     }));
@@ -463,9 +491,13 @@ export function registerBakeryStore(Alpine) {
 
         incrementDetailQty() {
             if (!this.selectedProduct) return;
-            const remaining = Math.max(0, this.selectedProduct.stok_harian - this.getCartQty(this.selectedProduct.id));
+            const currentCartQty = this.getCartQty(this.selectedProduct.id);
+            const maxLimit = this.selectedProduct.bisa_dibuat_po ? 100 : this.selectedProduct.stok_harian;
+            const remaining = Math.max(0, maxLimit - currentCartQty);
             if (this.detailQty < remaining) {
                 this.detailQty++;
+            } else if (this.selectedProduct.bisa_dibuat_po) {
+                this.showToast('Maksimal pemesanan 100 pcs per produk.', 'error');
             } else {
                 this.showToast(`Maksimal sisa stok yang tersedia: ${this.selectedProduct.stok_harian} pcs`, 'error');
             }
@@ -475,7 +507,7 @@ export function registerBakeryStore(Alpine) {
             if (this.detailQty > 1) this.detailQty--;
         },
 
-        // Cart Actions (F.19 + REQ-3.1)
+        // Cart Actions (F.19 + REQ-3.1 + Lead-Time PO)
         addToCart(product, quantity = 1) {
             if (!this.isProductAvailable(product)) {
                 this.showToast(`${product.nama_produk} sedang habis dan tidak dapat ditambahkan.`, 'error');
@@ -484,11 +516,15 @@ export function registerBakeryStore(Alpine) {
             const existing = this.cart.find((item) => item.id === product.id);
             const currentQty = existing ? existing.qty : 0;
             const nextQty = currentQty + quantity;
-            if (nextQty > product.stok_harian) {
+            if (!product.bisa_dibuat_po && nextQty > product.stok_harian) {
                 this.showToast(
                     `Jumlah melebihi sisa stok harian ${product.nama_produk} (${product.stok_harian} tersedia).`,
                     'error'
                 );
+                return false;
+            }
+            if (nextQty > 100) {
+                this.showToast(`Maksimal pemesanan 100 pcs untuk ${product.nama_produk}.`, 'error');
                 return false;
             }
             if (existing) {
@@ -497,7 +533,14 @@ export function registerBakeryStore(Alpine) {
                 this.cart.push({ id: product.id, qty: quantity });
             }
             saveJson(STORAGE_KEYS.CART, this.cart);
-            this.showToast(`${product.nama_produk} (+${quantity}) ditambahkan ke keranjang.`, 'success');
+            if (product.bisa_dibuat_po && nextQty > product.stok_harian) {
+                this.showToast(
+                    `${product.nama_produk} (+${quantity}) ditambahkan (termasuk item perlu dibuat • est. ${product.estimasi_jam} jam).`,
+                    'success'
+                );
+            } else {
+                this.showToast(`${product.nama_produk} (+${quantity}) ditambahkan ke keranjang.`, 'success');
+            }
             return true;
         },
 
@@ -519,8 +562,12 @@ export function registerBakeryStore(Alpine) {
                 this.removeFromCart(productId);
                 return;
             }
-            if (next > product.stok_harian) {
+            if (!product.bisa_dibuat_po && next > product.stok_harian) {
                 this.showToast(`Stok harian ${product.nama_produk} tersisa ${product.stok_harian} unit.`, 'error');
+                return;
+            }
+            if (next > 100) {
+                this.showToast(`Maksimal pemesanan 100 pcs untuk ${product.nama_produk}.`, 'error');
                 return;
             }
             entry.qty = next;
@@ -543,15 +590,56 @@ export function registerBakeryStore(Alpine) {
             this.restoreFocus();
         },
 
-        // F.20 Checkout Modal
-        resetDefaultPickupTime() {
-            const now = new Date();
-            now.setHours(now.getHours() + 2);
-            now.setMinutes(0, 0, 0);
+        // F.20 Checkout Modal & Production Lead-Time Calculation
+        maxEstimasiJam() {
+            let maxJam = 0;
+            for (const item of this.cartDetailedItems) {
+                const stok = Number(item.stok_harian ?? 0);
+                const qty = Number(item.qty ?? 1);
+                if (qty > stok) {
+                    maxJam = Math.max(maxJam, Number(item.estimasi_jam ?? this.storeSettings.estimasi_default_jam));
+                }
+            }
+            return maxJam;
+        },
+
+        toLocalDatetimeInput(d) {
             const pad = (n) => String(n).padStart(2, '0');
-            const formatted = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-            if (!this.checkoutForm.waktu_ambil) {
-                this.checkoutForm.waktu_ambil = formatted;
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        },
+
+        minWaktuAmbil() {
+            const est = this.maxEstimasiJam();
+            const target = new Date();
+            if (est > 0) {
+                target.setHours(target.getHours() + est);
+            } else {
+                target.setMinutes(target.getMinutes() + 15);
+            }
+
+            const [bJam, bMen] = String(this.storeSettings.jam_buka || '07:00').split(':').map(Number);
+            const [tJam, tMen] = String(this.storeSettings.jam_tutup || '21:00').split(':').map(Number);
+
+            const buka = new Date(target);
+            buka.setHours(bJam, bMen, 0, 0);
+            const tutup = new Date(target);
+            tutup.setHours(tJam, tMen, 0, 0);
+
+            if (target > tutup) {
+                buka.setDate(buka.getDate() + 1);
+                return this.toLocalDatetimeInput(buka);
+            }
+            if (target < buka) {
+                buka.setHours(buka.getHours() + est);
+                return this.toLocalDatetimeInput(buka);
+            }
+            return this.toLocalDatetimeInput(target);
+        },
+
+        resetDefaultPickupTime() {
+            const minVal = this.minWaktuAmbil();
+            if (!this.checkoutForm.waktu_ambil || this.checkoutForm.waktu_ambil < minVal) {
+                this.checkoutForm.waktu_ambil = minVal;
             }
         },
 
@@ -561,6 +649,9 @@ export function registerBakeryStore(Alpine) {
             this.mobileMenuOpen = false;
             this.checkoutError = '';
             this.checkoutErrors = {};
+            if (this.maxEstimasiJam() > 0) {
+                this.checkoutForm.tipe_pesanan = 'preorder';
+            }
             this.resetDefaultPickupTime();
             if (this.checkoutForm.metode_pembayaran === 'tunai' && !this.checkoutForm.nominal_bayar) {
                 this.checkoutForm.nominal_bayar = String(this.cartTotalPrice || '');
@@ -606,13 +697,20 @@ export function registerBakeryStore(Alpine) {
                 errors.tipe_pesanan = 'Pilih tipe pesanan yang tersedia.';
             }
 
-            if (f.tipe_pesanan === 'preorder') {
+            if (f.tipe_pesanan === 'preorder' || this.maxEstimasiJam() > 0) {
                 if (!f.waktu_ambil) {
                     errors.waktu_ambil = 'Waktu pengambilan di toko wajib diisi untuk pesanan Ambil di Toko / Pre-order.';
                 } else {
                     const picked = new Date(f.waktu_ambil);
+                    const minAllowed = new Date(this.minWaktuAmbil());
                     if (Number.isNaN(picked.getTime())) {
                         errors.waktu_ambil = 'Format waktu pengambilan tidak valid.';
+                    } else if (picked.getTime() < minAllowed.getTime()) {
+                        const est = this.maxEstimasiJam();
+                        const minStr = this.minWaktuAmbil().replace('T', ' ');
+                        errors.waktu_ambil = est > 0
+                            ? `Pesanan memerlukan waktu pembuatan minimal ${est} jam. Waktu pengambilan paling cepat adalah ${minStr}.`
+                            : `Pesanan memerlukan waktu penyiapan minimal 15 menit. Waktu pengambilan paling cepat adalah ${minStr}.`;
                     }
                 }
             }
@@ -650,12 +748,13 @@ export function registerBakeryStore(Alpine) {
                 const checkoutUrl = initialData?.checkoutUrl || '/pesanan/checkout';
                 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
+                const effectiveType = this.maxEstimasiJam() > 0 ? 'preorder' : this.checkoutForm.tipe_pesanan;
                 const payload = {
                     nama: this.checkoutForm.nama.trim(),
                     no_whatsapp: this.checkoutForm.no_whatsapp,
-                    tipe_pesanan: this.checkoutForm.tipe_pesanan,
-                    waktu_ambil: this.checkoutForm.tipe_pesanan === 'preorder' ? this.checkoutForm.waktu_ambil : null,
-                    alamat: this.checkoutForm.tipe_pesanan === 'kurir' ? this.checkoutForm.alamat.trim() : null,
+                    tipe_pesanan: effectiveType,
+                    waktu_ambil: this.checkoutForm.waktu_ambil || this.minWaktuAmbil(),
+                    alamat: effectiveType === 'kurir' ? this.checkoutForm.alamat.trim() : null,
                     metode_pembayaran: this.checkoutForm.metode_pembayaran,
                     nominal_bayar: this.checkoutForm.metode_pembayaran === 'tunai' ? this.computedNominalBayar : null,
                     catatan: this.checkoutForm.catatan.trim(),
@@ -695,12 +794,22 @@ export function registerBakeryStore(Alpine) {
                     return;
                 }
 
+                if (data.redirect_url) {
+                    this.cart = [];
+                    saveJson(STORAGE_KEYS.CART, this.cart);
+                    this.checkoutModalOpen = false;
+                    window.location.href = data.redirect_url;
+                    return;
+                }
+
                 if (Array.isArray(data.stocks)) {
                     for (const s of data.stocks) {
                         const prod = this.products.find((p) => p.id === s.id);
                         if (prod) {
                             prod.stok_harian = Math.max(0, Number(s.stok_harian) || 0);
                             prod.is_tersedia = Boolean(s.is_tersedia);
+                            if (s.bisa_dibuat_po !== undefined) prod.bisa_dibuat_po = Boolean(s.bisa_dibuat_po);
+                            if (s.estimasi_jam !== undefined) prod.estimasi_jam = Number(s.estimasi_jam) || prod.estimasi_jam;
                         }
                     }
                 }
@@ -844,7 +953,7 @@ export function registerBakeryStore(Alpine) {
                 saveJson(STORAGE_KEYS.STOCK, stockSnapshot);
             }
             saveJson(STORAGE_KEYS.ORDERS, this.orders);
-            this.statusActionMessage = 'Pesanan dibatalkan dan stok harian dikembalikan satu kali (BR-07 & REQ-4.4).';
+            this.statusActionMessage = 'Pesanan dibatalkan dan stok harian dikembalikan satu kali.';
         },
 
         resetLocalSimulation() {

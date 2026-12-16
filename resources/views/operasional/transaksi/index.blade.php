@@ -25,6 +25,7 @@
                 >
                 <select name="status" class="rounded-lg border-gray-300 text-sm">
                     <option value="">Semua Status</option>
+                    <option value="menunggu_dp" @selected($status === 'menunggu_dp')>Menunggu DP</option>
                     <option value="diproses" @selected($status === 'diproses')>Diproses</option>
                     <option value="siap_diambil" @selected($status === 'siap_diambil')>Siap Diambil</option>
                     <option value="selesai" @selected($status === 'selesai')>Selesai</option>

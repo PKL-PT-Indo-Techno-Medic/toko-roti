@@ -38,7 +38,8 @@
             </button>
         </div>
 
-        <form @submit.prevent="submitCheckout()" novalidate class="p-6 sm:p-8 space-y-6">
+        <form method="POST" action="{{ route('publik.checkout.store') }}" @submit.prevent="submitCheckout()" novalidate class="p-6 sm:p-8 space-y-6">
+            @csrf
             <!-- Global Form Error / Rollback Alert (REQ-3.4) -->
             <div
                 x-show="checkoutError"
@@ -103,7 +104,7 @@
                             :class="checkoutErrors.no_whatsapp ? 'border-[#c62828]' : 'border-black/15 focus:border-[#421b11]'"
                         >
                         <p class="mt-1 text-[12px] text-[#545454]" x-show="!checkoutErrors.no_whatsapp">
-                            Format otomatis dinormalisasi ke standar internasional (REQ-4.1):
+                            Format otomatis dinormalisasi ke standar internasional:
                             <strong class="text-[#421b11]" x-text="normalizedWhatsappPreview ? '+' + normalizedWhatsappPreview : '628xxxxxxxxxx'"></strong>
                         </p>
                         <p x-show="checkoutErrors.no_whatsapp" class="mt-1 text-[13px] text-[#c62828]" x-text="checkoutErrors.no_whatsapp"></p>
@@ -127,28 +128,45 @@
                             <button
                                 type="button"
                                 @click="checkoutForm.tipe_pesanan = 'kurir'"
-                                class="min-h-[54px] px-4 py-3 rounded-[14px] border text-left transition-colors cursor-pointer"
-                                :class="checkoutForm.tipe_pesanan === 'kurir' ? 'bg-[#421b11] text-white border-[#421b11]' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec]'"
+                                :disabled="maxEstimasiJam() > 0"
+                                class="min-h-[54px] px-4 py-3 rounded-[14px] border text-left transition-colors"
+                                :class="maxEstimasiJam() > 0
+                                    ? 'bg-[#eeeeec] text-[#545454] border-black/10 opacity-60 cursor-not-allowed'
+                                    : (checkoutForm.tipe_pesanan === 'kurir' ? 'bg-[#421b11] text-white border-[#421b11] cursor-pointer' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec] cursor-pointer')"
                             >
                                 <span class="block text-[15px] font-semibold">Antar Kurir</span>
-                                <span class="block text-[12px] opacity-80">Kirim ke alamat pelanggan</span>
+                                <span class="block text-[12px] opacity-80" x-text="maxEstimasiJam() > 0 ? 'Khusus item ready stock' : 'Kirim ke alamat pelanggan'"></span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Conditional Field: Waktu Ambil (Pre-order) -->
-                    <div x-show="checkoutForm.tipe_pesanan === 'preorder'">
-                        <label for="co-waktu" class="block text-[14px] font-semibold text-black mb-1.5">
-                            Jadwal Waktu Pengambilan <span class="text-[#ea3d2c]">*</span>
-                        </label>
-                        <input
-                            id="co-waktu"
-                            type="datetime-local"
-                            x-model="checkoutForm.waktu_ambil"
-                            class="w-full min-h-[46px] px-4 rounded-[12px] bg-[#f8f8f8] border text-[15px] text-black focus:bg-white transition-colors"
-                            :class="checkoutErrors.waktu_ambil ? 'border-[#c62828]' : 'border-black/15 focus:border-[#421b11]'"
-                        >
-                        <p x-show="checkoutErrors.waktu_ambil" class="mt-1 text-[13px] text-[#c62828]" x-text="checkoutErrors.waktu_ambil"></p>
+                    <!-- Info Estimasi Otomatis & Conditional Field: Waktu Ambil (Pre-order) -->
+                    <div x-show="checkoutForm.tipe_pesanan === 'preorder' || maxEstimasiJam() > 0" class="space-y-2.5">
+                        <template x-if="maxEstimasiJam() > 0">
+                            <div class="p-3.5 rounded-[12px] bg-amber-50 border border-amber-200 text-amber-900 text-[13px]">
+                                <strong>Info Pembuatan:</strong> Keranjang Anda memuat roti yang perlu dibuat terlebih dahulu
+                                (estimasi terlama <strong x-text="maxEstimasiJam()"></strong> jam).
+                                Waktu pengambilan paling cepat: <strong x-text="minWaktuAmbil().replace('T', ' ')"></strong>.
+                            </div>
+                        </template>
+
+                        <div>
+                            <label for="co-waktu" class="block text-[14px] font-semibold text-black mb-1.5">
+                                Waktu Pengambilan <span class="text-[#ea3d2c]">*</span>
+                            </label>
+                            <input
+                                id="co-waktu"
+                                type="datetime-local"
+                                :min="minWaktuAmbil()"
+                                x-model="checkoutForm.waktu_ambil"
+                                class="w-full min-h-[46px] px-4 rounded-[12px] bg-[#f8f8f8] border text-[15px] text-black focus:bg-white transition-colors"
+                                :class="checkoutErrors.waktu_ambil ? 'border-[#c62828]' : 'border-black/15 focus:border-[#421b11]'"
+                            >
+                            <p class="text-[12px] text-[#545454] mt-1">
+                                Jam operasional pengambilan toko: <span x-text="storeSettings.jam_buka"></span> &ndash; <span x-text="storeSettings.jam_tutup"></span> WIB.
+                            </p>
+                            <p x-show="checkoutErrors.waktu_ambil" class="mt-1 text-[13px] text-[#c62828]" x-text="checkoutErrors.waktu_ambil"></p>
+                        </div>
                     </div>
 
                     <!-- Conditional Field: Alamat Pengiriman (Kurir) -->
@@ -228,6 +246,20 @@
                             Pembayaran <strong class="uppercase" x-text="checkoutForm.metode_pembayaran"></strong> dicatat tepat sesuai total tagihan (kembalian Rp 0).
                         </p>
                     </div>
+
+                    <div>
+                        <label for="co-catatan" class="block text-[14px] font-semibold text-black mb-1.5">
+                            Catatan Pesanan (Opsional)
+                        </label>
+                        <textarea
+                            id="co-catatan"
+                            name="catatan"
+                            rows="2"
+                            x-model="checkoutForm.catatan"
+                            placeholder="Contoh: Tambah tulisan selamat ulang tahun, jangan pakai kacang..."
+                            class="w-full p-3.5 rounded-[12px] bg-[#f8f8f8] border border-black/15 focus:border-[#421b11] text-[14px] text-black focus:bg-white transition-colors"
+                        ></textarea>
+                    </div>
                 </div>
 
                 <!-- Right Column: Summary & Submit -->
@@ -258,6 +290,22 @@
                             </div>
                         </div>
 
+                        @php $persenDp = \App\Models\PengaturanToko::persenDp(); @endphp
+                        <div class="p-4 rounded-xl bg-[#F7ECE1] border border-[#DFC6AD] space-y-1 text-sm">
+                            <div class="flex justify-between">
+                                <span>Total Pesanan</span>
+                                <strong x-text="'Rp ' + Number(cartTotalPrice).toLocaleString('id-ID')"></strong>
+                            </div>
+                            <div class="flex justify-between text-[#6B3318]">
+                                <span>Wajib Bayar DP ({{ $persenDp }}%)</span>
+                                <strong x-text="'Rp ' + Math.round(cartTotalPrice * {{ $persenDp }} / 100).toLocaleString('id-ID')"></strong>
+                            </div>
+                            <div class="flex justify-between text-xs text-gray-600 border-t border-[#DFC6AD] pt-1">
+                                <span>Sisa Tagihan Saat Pengambilan</span>
+                                <span x-text="'Rp ' + (cartTotalPrice - Math.round(cartTotalPrice * {{ $persenDp }} / 100)).toLocaleString('id-ID')"></span>
+                            </div>
+                        </div>
+
                         <button
                             type="submit"
                             :disabled="checkoutLoading"
@@ -267,7 +315,7 @@
                                 <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-25"/>
                                 <path d="M4 12a8 8 0 0 1 8-8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
                             </svg>
-                            <span x-text="checkoutLoading ? 'Memvalidasi Stok & Membuat Invoice...' : 'Konfirmasi Pesanan'"></span>
+                            <span x-text="checkoutLoading ? 'Memvalidasi Stok & Membuat Invoice...' : 'Pesan & Bayar DP'"></span>
                         </button>
                     </div>
                 </div>

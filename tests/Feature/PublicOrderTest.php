@@ -71,7 +71,7 @@ class PublicOrderTest extends TestCase
             'nama' => 'Budi Santoso',
             'no_whatsapp' => '081234567890',
             'tipe_pesanan' => 'preorder',
-            'waktu_ambil' => '2026-12-16 14:00',
+            'waktu_ambil' => now()->addHours(2)->format('Y-m-d H:i'),
             'metode_pembayaran' => 'qris',
             'items' => [
                 ['produk_roti_id' => $produk->id, 'jumlah' => 3],
@@ -164,13 +164,14 @@ class PublicOrderTest extends TestCase
             'harga_jual' => 20000,
             'stok_harian' => 1,
             'is_tersedia' => true,
+            'bisa_dibuat_po' => false,
         ]);
 
         $this->postJson('/pesanan/checkout', [
             'nama' => 'Andi Wijaya',
             'no_whatsapp' => '081234567899',
             'tipe_pesanan' => 'preorder',
-            'waktu_ambil' => '2026-12-16 14:00',
+            'waktu_ambil' => now()->addHours(2)->format('Y-m-d H:i'),
             'metode_pembayaran' => 'qris',
             'items' => [
                 ['produk_roti_id' => $produkA->id, 'jumlah' => 2],

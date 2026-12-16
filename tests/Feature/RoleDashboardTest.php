@@ -69,7 +69,8 @@ class RoleDashboardTest extends TestCase
         $this->actingAs($admin)
             ->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('Dashboard Admin (F.2)')
+            ->assertSee('Dashboard Admin')
+            ->assertDontSee('(F.2)')
             ->assertSee('Danish Cokelat')
             ->assertSee('INV-20261215-1001');
 

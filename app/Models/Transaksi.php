@@ -10,6 +10,7 @@ class Transaksi extends Model
 
     protected $fillable = [
         'nomor_invoice',
+        'kode_tracking',
         'user_id',
         'pelanggan_id',
         'tipe_pesanan',
@@ -17,16 +18,27 @@ class Transaksi extends Model
         'metode_pembayaran',
         'waktu_ambil',
         'alamat_pengiriman',
+        'catatan',
         'total_item',
         'total_harga',
+        'nominal_dp',
+        'sisa_tagihan',
+        'status_pembayaran',
         'nominal_bayar',
         'kembalian',
+        'payment_url',
+        'snap_token',
+        'bukti_dp',
+        'batas_bayar_dp',
     ];
 
     protected $casts = [
         'waktu_ambil' => 'datetime',
+        'batas_bayar_dp' => 'datetime',
         'total_item' => 'integer',
         'total_harga' => 'decimal:2',
+        'nominal_dp' => 'decimal:2',
+        'sisa_tagihan' => 'decimal:2',
         'nominal_bayar' => 'decimal:2',
         'kembalian' => 'decimal:2',
     ];

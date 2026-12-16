@@ -21,6 +21,8 @@ class ProdukRoti extends Model
         'stok_harian',
         'is_tersedia',
         'is_featured',
+        'estimasi_jam_buat',
+        'bisa_dibuat_po',
     ];
 
     protected $casts = [
@@ -28,6 +30,8 @@ class ProdukRoti extends Model
         'stok_harian' => 'integer',
         'is_tersedia' => 'boolean',
         'is_featured' => 'boolean',
+        'estimasi_jam_buat' => 'integer',
+        'bisa_dibuat_po' => 'boolean',
     ];
 
     public function kategori()
@@ -61,5 +65,38 @@ class ProdukRoti extends Model
         }
 
         return '/assets/figma/product-sourdough-bread.png';
+    }
+
+    /**
+     * Mengembalikan estimasi jam pembuatan efektif (khusus produk atau default toko).
+     */
+    public function getEstimasiEfektifJamAttribute(): int
+    {
+        return $this->estimasi_jam_buat ?? PengaturanToko::defaultEstimasiJam();
+    }
+
+    /**
+     * Status ketersediaan untuk Landing Page:
+     * 'tersedia' | 'perlu_dibuat' | 'habis'
+     */
+    public function getStatusKetersediaanAttribute(): string
+    {
+        if (! $this->is_tersedia) {
+            return 'habis';
+        }
+
+        if ($this->stok_harian > 0) {
+            return 'tersedia';
+        }
+
+        return $this->bisa_dibuat_po ? 'perlu_dibuat' : 'habis';
+    }
+
+    /**
+     * Menentukan apakah tombol "Tambah ke Keranjang" boleh diklik pelanggan.
+     */
+    public function getBisaDipesanAttribute(): bool
+    {
+        return in_array($this->status_ketersediaan, ['tersedia', 'perlu_dibuat'], true);
     }
 }

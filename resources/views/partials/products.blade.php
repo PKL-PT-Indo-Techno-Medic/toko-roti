@@ -144,21 +144,36 @@
                         class="w-[292px] sm:w-[332px] lg:w-[394px] shrink-0 snap-start flex flex-col gap-[20px]"
                     >
                         <div class="bg-[#f8f8f8] rounded-[20px] h-[412px] pt-[24px] pb-[24px] px-[28px] flex flex-col items-center justify-between transition-shadow duration-200 hover:shadow-[var(--shadow-card-hover)]">
-                            <!-- Top Meta Row: Daily Stock (SKPL REQ-3.1) & Price -->
-                            <div class="w-full flex items-center justify-between gap-2">
-                                <span
-                                    class="inline-flex items-center px-3 py-1 rounded-full text-[13px] font-medium border"
-                                    :class="isProductAvailable(product) ? 'bg-white text-[#421b11] border-black/10' : 'bg-[#fdecea] text-[#c62828] border-[#f3b6b2] font-semibold'"
-                                >
-                                    <template x-if="isProductAvailable(product)">
-                                        <span>Stok: <span x-text="product.stok_harian"></span></span>
-                                    </template>
-                                    <template x-if="!isProductAvailable(product)">
-                                        <span>Habis</span>
-                                    </template>
-                                </span>
+                            <!-- Top Meta Row: Availability Status & Price -->
+                            <div class="w-full flex items-start justify-between gap-2">
+                                <div class="flex flex-col items-start gap-1">
+                                    <span
+                                        class="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-semibold border"
+                                        :class="{
+                                            'bg-[#2F8F64]/15 text-[#2F8F64] border-[#2F8F64]/25': productStatus(product) === 'tersedia',
+                                            'bg-amber-100 text-amber-800 border-amber-200': productStatus(product) === 'perlu_dibuat',
+                                            'bg-[#fdecea] text-[#c62828] border-[#f3b6b2]': productStatus(product) === 'habis'
+                                        }"
+                                    >
+                                        <template x-if="productStatus(product) === 'tersedia'">
+                                            <span>Tersedia (Stok: <span x-text="product.stok_harian"></span>)</span>
+                                        </template>
+                                        <template x-if="productStatus(product) === 'perlu_dibuat'">
+                                            <span>Perlu Dibuat &bull; Est. <span x-text="product.estimasi_jam"></span> Jam</span>
+                                        </template>
+                                        <template x-if="productStatus(product) === 'habis'">
+                                            <span>Habis</span>
+                                        </template>
+                                    </span>
+                                    <span
+                                        x-show="productStatus(product) === 'tersedia' && product.bisa_dibuat_po"
+                                        class="text-[11px] text-[#545454]"
+                                    >
+                                        &bull; Pesan lebih dari stok? Est. buat <span x-text="product.estimasi_jam"></span> jam
+                                    </span>
+                                </div>
 
-                                <p class="type-card-heading text-black text-right tabular-nums" x-text="formatPrice(product.harga_jual)"></p>
+                                <p class="type-card-heading text-black text-right tabular-nums shrink-0" x-text="formatPrice(product.harga_jual)"></p>
                             </div>
 
                             <!-- Product Image (Click opens F.18 Detail Produk) -->
@@ -193,7 +208,7 @@
                                         ? 'w-[208px] bg-[#eeeeec] text-[#545454] opacity-75 cursor-not-allowed'
                                         : 'w-[208px] bg-white text-black hover:bg-[#421b11] hover:text-white cursor-pointer active:scale-[0.99]'"
                                 >
-                                    <span x-text="isProductAvailable(product) ? '+ Keranjang' : 'Stok Habis'"></span>
+                                    <span x-text="isProductAvailable(product) ? (productStatus(product) === 'perlu_dibuat' ? '+ Keranjang (PO)' : '+ Keranjang') : 'Habis'"></span>
                                     <span
                                         x-show="getCartQty(product.id) > 0"
                                         x-cloak

@@ -14,6 +14,10 @@ use Illuminate\Validation\ValidationException;
 
 class TransaksiService
 {
+    public function __construct(
+        private readonly ?ProductionLeadTimeService $leadTimeService = null,
+    ) {}
+
     /**
      * Buat transaksi baru secara atomik dengan row-level lock stok & antrean struk WA.
      *
@@ -27,9 +31,10 @@ class TransaksiService
      *     metode_pembayaran: string,
      *     waktu_ambil: string|null,
      *     nominal_bayar: float|int|null,
-     *     items: array<int, array{produk_roti_id: int|string, jumlah: int|string}>
+     *     items: array<int, array{produk_roti_id: int|string, jumlah: int|string}>,
+     *     use_lead_time?: bool
      * }  $input
-     * @return array{transaksi: Transaksi, stocks: array<int, array{id: int, stok_harian: int, is_tersedia: bool}>}
+     * @return array{transaksi: Transaksi, stocks: array<int, array<string, mixed>>}
      */
     public function createTransaction(array $input): array
     {
@@ -37,7 +42,11 @@ class TransaksiService
             ->mapWithKeys(fn (array $item) => [(int) $item['produk_roti_id'] => (int) $item['jumlah']])
             ->sortKeys();
 
-        return DB::transaction(function () use ($input, $requestedItems) {
+        $useLeadTime = (bool) ($input['use_lead_time'] ?? false);
+        $leadTimeService = $this->leadTimeService ?? app(ProductionLeadTimeService::class);
+
+        return DB::transaction(function () use ($input, $requestedItems, $useLeadTime, $leadTimeService) {
+            // Kunci seluruh baris produk secara berurutan untuk mencegah deadlock
             $products = ProdukRoti::query()
                 ->whereIn('id', $requestedItems->keys()->all())
                 ->lockForUpdate()
@@ -47,31 +56,82 @@ class TransaksiService
             $totalItem = 0;
             $totalHarga = 0.0;
             $lineItems = [];
+            $tipePesanan = $input['tipe_pesanan'];
 
-            foreach ($requestedItems as $produkId => $qty) {
-                $produk = $products->get($produkId);
+            if ($useLeadTime) {
+                $itemsForAnalysis = $requestedItems
+                    ->map(fn (int $qty, int $produkId) => [
+                        'produk_roti_id' => $produkId,
+                        'jumlah' => $qty,
+                    ])
+                    ->values()
+                    ->all();
 
-                if (! $produk || ! $produk->is_tersedia || $produk->stok_harian < $qty) {
-                    $sisa = $produk ? max(0, (int) $produk->stok_harian) : 0;
-                    $nama = $produk ? $produk->nama_produk : 'Produk';
+                $analisis = $leadTimeService->analyzeCart($itemsForAnalysis);
 
+                if (! empty($input['waktu_ambil'])) {
+                    $leadTimeService->validatePickupTime(
+                        Carbon::parse($input['waktu_ambil']),
+                        $analisis['waktu_ambil_minimal'],
+                        $analisis['max_estimasi_jam']
+                    );
+                } elseif ($analisis['ada_yang_perlu_dibuat']) {
                     throw ValidationException::withMessages([
-                        'items' => "Rollback Transaksi: Stok \"{$nama}\" tidak mencukupi (tersisa {$sisa}). Kurangi jumlah atau hapus item.",
+                        'waktu_ambil' => 'Pesanan mengandung roti yang perlu dibuat. Wajib menentukan waktu pengambilan.',
                     ]);
                 }
 
-                $hargaSatuan = (float) $produk->harga_jual;
-                $subtotal = $hargaSatuan * $qty;
+                if ($analisis['ada_yang_perlu_dibuat']) {
+                    $tipePesanan = 'preorder';
+                }
 
-                $totalItem += $qty;
-                $totalHarga += $subtotal;
+                foreach ($analisis['rincian'] as $row) {
+                    /** @var ProdukRoti $produk */
+                    $produk = $products->get($row['produk']->id) ?? $row['produk'];
+                    $qty = $row['jumlah'];
+                    $hargaSatuan = (float) $produk->harga_jual;
+                    $subtotal = $hargaSatuan * $qty;
 
-                $lineItems[] = [
-                    'produk' => $produk,
-                    'jumlah' => $qty,
-                    'harga_satuan' => $hargaSatuan,
-                    'subtotal' => $subtotal,
-                ];
+                    $totalItem += $qty;
+                    $totalHarga += $subtotal;
+
+                    $lineItems[] = [
+                        'produk' => $produk,
+                        'jumlah' => $qty,
+                        'jumlah_dari_stok' => $row['jumlah_dari_stok'],
+                        'jumlah_perlu_dibuat' => $row['jumlah_perlu_dibuat'],
+                        'harga_satuan' => $hargaSatuan,
+                        'subtotal' => $subtotal,
+                    ];
+                }
+            } else {
+                foreach ($requestedItems as $produkId => $qty) {
+                    $produk = $products->get($produkId);
+
+                    if (! $produk || ! $produk->is_tersedia || $produk->stok_harian < $qty) {
+                        $sisa = $produk ? max(0, (int) $produk->stok_harian) : 0;
+                        $nama = $produk ? $produk->nama_produk : 'Produk';
+
+                        throw ValidationException::withMessages([
+                            'items' => "Rollback Transaksi: Stok \"{$nama}\" tidak mencukupi (tersisa {$sisa}). Kurangi jumlah atau hapus item.",
+                        ]);
+                    }
+
+                    $hargaSatuan = (float) $produk->harga_jual;
+                    $subtotal = $hargaSatuan * $qty;
+
+                    $totalItem += $qty;
+                    $totalHarga += $subtotal;
+
+                    $lineItems[] = [
+                        'produk' => $produk,
+                        'jumlah' => $qty,
+                        'jumlah_dari_stok' => $qty,
+                        'jumlah_perlu_dibuat' => 0,
+                        'harga_satuan' => $hargaSatuan,
+                        'subtotal' => $subtotal,
+                    ];
+                }
             }
 
             $metode = $input['metode_pembayaran'];
@@ -91,15 +151,15 @@ class TransaksiService
             $pelanggan = $this->resolveCustomer(
                 $input['nama'] ?? null,
                 $input['no_whatsapp'] ?? null,
-                $input['tipe_pesanan'],
+                $tipePesanan,
                 $input['alamat'] ?? null
             );
 
             $invoiceNo = $this->generateUniqueInvoiceNumber();
-            $waktuAmbil = $input['tipe_pesanan'] === 'preorder' && ! empty($input['waktu_ambil'])
+            $waktuAmbil = $tipePesanan === 'preorder' && ! empty($input['waktu_ambil'])
                 ? Carbon::parse($input['waktu_ambil'])
                 : null;
-            $alamatPengiriman = $input['tipe_pesanan'] === 'kurir' && ! empty($input['alamat'])
+            $alamatPengiriman = $tipePesanan === 'kurir' && ! empty($input['alamat'])
                 ? trim((string) $input['alamat'])
                 : null;
 
@@ -107,7 +167,7 @@ class TransaksiService
                 'nomor_invoice' => $invoiceNo,
                 'user_id' => $input['user_id'] ?? null,
                 'pelanggan_id' => $pelanggan?->id,
-                'tipe_pesanan' => $input['tipe_pesanan'],
+                'tipe_pesanan' => $tipePesanan,
                 'status_pesanan' => $input['status_pesanan'] ?? 'diproses',
                 'metode_pembayaran' => $metode,
                 'waktu_ambil' => $waktuAmbil,
@@ -125,9 +185,13 @@ class TransaksiService
                     'jumlah' => $line['jumlah'],
                     'harga_satuan' => $line['harga_satuan'],
                     'subtotal' => $line['subtotal'],
+                    'jumlah_dari_stok' => $line['jumlah_dari_stok'],
+                    'jumlah_perlu_dibuat' => $line['jumlah_perlu_dibuat'],
                 ]);
 
-                $line['produk']->decrement('stok_harian', $line['jumlah']);
+                if ($line['jumlah_dari_stok'] > 0) {
+                    $line['produk']->decrement('stok_harian', $line['jumlah_dari_stok']);
+                }
             }
 
             if ($pelanggan && $pelanggan->no_whatsapp !== '') {
@@ -139,11 +203,15 @@ class TransaksiService
 
             $updatedStocks = ProdukRoti::query()
                 ->whereIn('id', $requestedItems->keys()->all())
-                ->get(['id', 'stok_harian', 'is_tersedia'])
+                ->get()
                 ->map(fn (ProdukRoti $p) => [
                     'id' => $p->id,
                     'stok_harian' => (int) $p->stok_harian,
                     'is_tersedia' => (bool) $p->is_tersedia,
+                    'bisa_dibuat_po' => (bool) $p->bisa_dibuat_po,
+                    'estimasi_jam' => $p->estimasi_efektif_jam,
+                    'status_ketersediaan' => $p->status_ketersediaan,
+                    'bisa_dipesan' => $p->bisa_dipesan,
                 ])
                 ->values()
                 ->all();
@@ -199,8 +267,16 @@ class TransaksiService
 
                 foreach ($locked->detailTransaksis as $detail) {
                     $produk = $products->get($detail->produk_roti_id);
-                    if ($produk) {
-                        $produk->increment('stok_harian', $detail->jumlah);
+                    if (! $produk) {
+                        continue;
+                    }
+
+                    $qtyKembali = ($detail->jumlah_dari_stok > 0 || $detail->jumlah_perlu_dibuat > 0)
+                        ? $detail->jumlah_dari_stok
+                        : $detail->jumlah;
+
+                    if ($qtyKembali > 0) {
+                        $produk->increment('stok_harian', $qtyKembali);
                     }
                 }
             }

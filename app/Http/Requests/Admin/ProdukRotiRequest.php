@@ -29,6 +29,8 @@ class ProdukRotiRequest extends FormRequest
             'harga_jual' => ['required', 'numeric', 'min:0'],
             'stok_harian' => ['required', 'integer', 'min:0'],
             'is_tersedia' => ['required', 'boolean'],
+            'estimasi_jam_buat' => ['nullable', 'integer', 'min:1', 'max:168'],
+            'bisa_dibuat_po' => ['nullable', 'boolean'],
         ];
     }
 

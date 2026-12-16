@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\KategoriController;
 use App\Http\Controllers\Admin\LaporanController;
 use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\ProdukRotiController;
+use App\Http\Controllers\Admin\ProduksiController;
 use App\Http\Controllers\Admin\StokHarianController;
 use App\Http\Controllers\Api\WebhookWhatsAppController;
 use App\Http\Controllers\Kasir\DashboardController as KasirDashboardController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Operasional\TransaksiController as OperasionalTransaksi
 use App\Http\Controllers\Operasional\WhatsappLogController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicOrderController;
+use App\Http\Controllers\Admin\PesananController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -21,7 +23,11 @@ Route::get('/', [PublicOrderController::class, 'index'])->name('home');
 Route::get('/pesanan/katalog', [PublicOrderController::class, 'catalog'])->name('public.catalog');
 Route::post('/pesanan/checkout', [PublicOrderController::class, 'checkout'])->name('public.checkout');
 Route::get('/pesanan/status', [PublicOrderController::class, 'status'])->name('public.order.status');
+Route::post('/checkout/dp', [PublicOrderController::class, 'store'])->name('publik.checkout.store');
+Route::get('/lacak/{kode_tracking}', [PublicOrderController::class, 'track'])->name('lacak.show');
+Route::post('/lacak/{kode_tracking}/bukti-dp', [PublicOrderController::class, 'uploadBuktiDp'])->name('lacak.upload-dp');
 Route::post('/webhook/whatsapp', [WebhookWhatsAppController::class, 'receive']);
+
 
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/dashboard', function (Request $request) {
@@ -58,6 +64,11 @@ Route::middleware(['auth', 'active', 'role:admin'])
         Route::put('/stok', [StokHarianController::class, 'update'])->name('stok.update');
         Route::post('/stok/reset', [StokHarianController::class, 'reset'])->name('stok.reset');
 
+        // Manajemen Pembuatan Roti & Antrean Dapur
+        Route::get('/produksi', [ProduksiController::class, 'index'])->name('produksi.index');
+        Route::put('/produksi/pengaturan', [ProduksiController::class, 'updatePengaturan'])->name('produksi.pengaturan');
+        Route::put('/produksi/produk', [ProduksiController::class, 'updateProduk'])->name('produksi.produk');
+
         // F.6 Pelanggan
         Route::get('/pelanggan', [PelangganController::class, 'index'])->name('pelanggan.index');
         Route::post('/pelanggan', [PelangganController::class, 'store'])->name('pelanggan.store');
@@ -79,7 +90,10 @@ Route::middleware(['auth', 'active', 'role:admin'])
         Route::post('/whatsapp-logs/{log}/retry', [LaporanController::class, 'retryWhatsapp'])->name('whatsapp.retry');
 
         // F.8 Manajemen Pesanan
-        Route::get('/pesanan', fn () => redirect()->route('operasional.transaksi.index'))->name('pesanan.index');
+        Route::get('/pesanan', [PesananController::class, 'index'])->name('pesanan.index');
+        Route::patch('/pesanan/{transaksi}/status', [PesananController::class, 'updateStatus'])->name('pesanan.update-status');
+        Route::patch('/pesanan/{transaksi}/verifikasi-dp', [PesananController::class, 'verifikasiDp'])->name('pesanan.verifikasi-dp');
+        Route::patch('/pesanan/{transaksi}/pelunasan', [PesananController::class, 'pelunasan'])->name('pesanan.pelunasan');
     });
 
 Route::middleware(['auth', 'active', 'role:kasir'])
@@ -88,6 +102,10 @@ Route::middleware(['auth', 'active', 'role:kasir'])
     ->group(function () {
         Route::get('/dashboard', [KasirDashboardController::class, 'index'])->name('dashboard');
     });
+
+Route::middleware(['auth', 'active', 'role:kasir,admin'])->group(function () {
+    Route::patch('/pesanan/{transaksi}/pelunasan', [PesananController::class, 'pelunasan'])->name('kasir.pesanan.pelunasan');
+});
 
 Route::middleware(['auth', 'active', 'role:admin,kasir'])
     ->prefix('operasional')

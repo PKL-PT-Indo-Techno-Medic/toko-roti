@@ -25,45 +25,77 @@
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <x-flash-alerts />
 
-            <!-- Aksi Status Pesanan -->
+            <!-- Aksi Status Pesanan & Pelunasan -->
             @if (in_array($transaksi->status_pesanan, ['diproses', 'siap_diambil'], true))
-                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h3 class="font-semibold text-gray-900">Perbarui Status Pesanan</h3>
-                        <p class="text-xs text-gray-500 mt-0.5">
-                            "Siap Diambil" mengirim notifikasi WhatsApp. "Batalkan" mengembalikan stok produk satu kali.
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        @if ($transaksi->status_pesanan === 'diproses')
-                            <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h3 class="font-semibold text-gray-900">Perbarui Status Pesanan</h3>
+                            <p class="text-xs text-gray-500 mt-0.5">
+                                "Siap Diambil" mengirim notifikasi WhatsApp. "Batalkan" mengembalikan stok produk satu kali.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            @if ($transaksi->status_pesanan === 'diproses')
+                                <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="status_pesanan" value="siap_diambil">
+                                    <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
+                                        Tandai Siap Diambil
+                                    </button>
+                                </form>
+                            @endif
+
+                            @if ((float) $transaksi->sisa_tagihan <= 0)
+                                <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="status_pesanan" value="selesai">
+                                    <button type="submit" class="px-4 py-2 rounded-lg bg-[#421b11] hover:bg-[#482113] text-white text-sm font-semibold">
+                                        Tandai Selesai
+                                    </button>
+                                </form>
+                            @endif
+
+                            <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}" onsubmit="return confirm('Batalkan pesanan ini dan kembalikan stok produk?')">
                                 @csrf
                                 @method('PATCH')
-                                <input type="hidden" name="status_pesanan" value="siap_diambil">
-                                <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
-                                    Tandai Siap Diambil
+                                <input type="hidden" name="status_pesanan" value="batal">
+                                <button type="submit" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">
+                                    Batalkan &amp; Pulihkan Stok
                                 </button>
                             </form>
-                        @endif
-
-                        <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}">
-                            @csrf
-                            @method('PATCH')
-                            <input type="hidden" name="status_pesanan" value="selesai">
-                            <button type="submit" class="px-4 py-2 rounded-lg bg-[#421b11] hover:bg-[#482113] text-white text-sm font-semibold">
-                                Tandai Selesai
-                            </button>
-                        </form>
-
-                        <form method="POST" action="{{ route('operasional.transaksi.update-status', $transaksi) }}" onsubmit="return confirm('Batalkan pesanan ini dan kembalikan stok produk?')">
-                            @csrf
-                            @method('PATCH')
-                            <input type="hidden" name="status_pesanan" value="batal">
-                            <button type="submit" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">
-                                Batalkan &amp; Pulihkan Stok
-                            </button>
-                        </form>
+                        </div>
                     </div>
+
+                    @if ((float) $transaksi->sisa_tagihan > 0)
+                        <div class="pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-4">
+                            <div>
+                                <h4 class="font-semibold text-sm text-[#6B3318]">Pelunasan Sisa Tagihan Saat Pengambilan</h4>
+                                <p class="text-xs text-gray-500 mt-0.5">
+                                    DP sudah dibayar: Rp {{ number_format((float) $transaksi->nominal_dp, 0, ',', '.') }} &bull;
+                                    Sisa tagihan: <strong class="text-red-600">Rp {{ number_format((float) $transaksi->sisa_tagihan, 0, ',', '.') }}</strong>
+                                </p>
+                            </div>
+                            <form method="POST" action="{{ route('kasir.pesanan.pelunasan', $transaksi) }}" class="flex flex-wrap items-center gap-2"
+                                  data-confirm="Terima pelunasan sisa tagihan Rp {{ number_format((float) $transaksi->sisa_tagihan, 0, ',', '.') }} dan selesaikan pesanan?"
+                                  onsubmit="return confirm(this.dataset.confirm)">
+                                @csrf
+                                @method('PATCH')
+                                <select name="metode_pelunasan" class="rounded-lg border-gray-300 text-sm">
+                                    <option value="tunai">Tunai</option>
+                                    <option value="qris">QRIS</option>
+                                    <option value="transfer">Transfer</option>
+                                </select>
+                                <input type="number" name="nominal_pelunasan" value="{{ (float) $transaksi->sisa_tagihan }}" min="{{ (float) $transaksi->sisa_tagihan }}" step="500"
+                                       class="w-36 rounded-lg border-gray-300 text-sm">
+                                <button type="submit" class="px-4 py-2 rounded-lg bg-[#6B3318] hover:bg-[#421B11] text-white text-sm font-semibold">
+                                    Lunasi Sisa (Rp {{ number_format((float) $transaksi->sisa_tagihan, 0, ',', '.') }})
+                                </button>
+                            </form>
+                        </div>
+                    @endif
                 </div>
             @endif
 
@@ -87,11 +119,22 @@
                 </div>
                 <div>
                     <p class="text-gray-500">Pembayaran</p>
-                    <p class="font-semibold text-gray-900 mt-1 uppercase">{{ $transaksi->metode_pembayaran }}</p>
+                    <p class="font-semibold text-gray-900 mt-1 uppercase">
+                        {{ $transaksi->metode_pembayaran }}
+                        <span class="ml-1 text-xs font-medium text-[#6B3318]">({{ str_replace('_', ' ', $transaksi->status_pembayaran ?? 'lunas') }})</span>
+                    </p>
                     <p class="text-xs text-gray-500 mt-0.5">
                         Bayar Rp {{ number_format($transaksi->nominal_bayar, 0, ',', '.') }} &bull;
                         Kembali Rp {{ number_format($transaksi->kembalian, 0, ',', '.') }}
                     </p>
+                    @if ((float) $transaksi->nominal_dp > 0)
+                        <p class="text-xs text-gray-600 mt-0.5">
+                            DP: Rp {{ number_format($transaksi->nominal_dp, 0, ',', '.') }}
+                            @if ((float) $transaksi->sisa_tagihan > 0)
+                                &bull; <span class="font-semibold text-red-600">Sisa: Rp {{ number_format($transaksi->sisa_tagihan, 0, ',', '.') }}</span>
+                            @endif
+                        </p>
+                    @endif
                 </div>
             </div>
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Operasional;
 
+use App\Services\OrderStatusService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Operasional\UpdateStatusTransaksiRequest;
 use App\Models\Transaksi;
@@ -37,7 +38,7 @@ class TransaksiController extends Controller
                         });
                 });
             })
-            ->when(in_array($status, ['diproses', 'siap_diambil', 'selesai', 'batal'], true), fn ($q) => $q->where('status_pesanan', $status))
+            ->when(in_array($status, ['menunggu_dp', 'diproses', 'siap_diambil', 'selesai', 'batal'], true), fn ($q) => $q->where('status_pesanan', $status))
             ->when(in_array($tipe, ['langsung', 'preorder', 'kurir'], true), fn ($q) => $q->where('tipe_pesanan', $tipe))
             ->latest('id')
             ->paginate(15)
@@ -84,27 +85,19 @@ class TransaksiController extends Controller
             : $pdf->stream($filename);
     }
 
-    public function updateStatus(UpdateStatusTransaksiRequest $request, Transaksi $transaksi): RedirectResponse
+    public function updateStatus(Request $request, Transaksi $transaksi, OrderStatusService $orderStatusService)
     {
-        $nextStatus = $request->validated()['status_pesanan'];
+        $validated = $request->validate([
+            'status_pesanan' => ['required', 'in:diproses,siap_diambil,selesai,batal'],
+        ]);
 
-        try {
-            $updated = $this->transaksiService->updateStatus($transaksi, $nextStatus);
-        } catch (ValidationException $e) {
-            return redirect()
-                ->route('operasional.transaksi.show', $transaksi)
-                ->with('error', collect($e->errors())->flatten()->first() ?? 'Perubahan status tidak valid.');
-        }
+        $orderStatusService->updateStatus(
+            $transaksi,
+            $validated['status_pesanan'],
+            $request->user(),
+            'kasir' // Menandai bahwa aksi dilakukan dari panel Kasir/Operasional
+        );
 
-        $message = match ($updated->status_pesanan) {
-            'siap_diambil' => "Status {$updated->nomor_invoice} diubah menjadi Siap Diambil dan notifikasi WhatsApp dijadwalkan.",
-            'selesai' => "Pesanan {$updated->nomor_invoice} ditandai Selesai.",
-            'batal' => "Pesanan {$updated->nomor_invoice} dibatalkan dan stok harian produk berhasil dipulihkan.",
-            default => "Status pesanan {$updated->nomor_invoice} diperbarui.",
-        };
-
-        return redirect()
-            ->route('operasional.transaksi.show', $updated)
-            ->with('status', $message);
+        return back()->with('success', "Status pesanan {$transaksi->nomor_invoice} berhasil diperbarui.");
     }
 }

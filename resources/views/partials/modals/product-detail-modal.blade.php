@@ -31,14 +31,21 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-center">
                 <div class="bg-[#f8f8f8] rounded-[20px] p-6 h-[280px] sm:h-[320px] flex items-center justify-center relative">
                     <span
-                        class="absolute top-4 left-4 inline-flex items-center px-3 py-1 rounded-full text-[13px] font-medium border"
-                        :class="isProductAvailable(selectedProduct) ? 'bg-white text-[#421b11] border-black/10' : 'bg-[#fdecea] text-[#c62828] border-[#f3b6b2] font-semibold'"
+                        class="absolute top-4 left-4 inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold border"
+                        :class="{
+                            'bg-[#2F8F64]/15 text-[#2F8F64] border-[#2F8F64]/25': productStatus(selectedProduct) === 'tersedia',
+                            'bg-amber-100 text-amber-800 border-amber-200': productStatus(selectedProduct) === 'perlu_dibuat',
+                            'bg-[#fdecea] text-[#c62828] border-[#f3b6b2]': productStatus(selectedProduct) === 'habis'
+                        }"
                     >
-                        <template x-if="isProductAvailable(selectedProduct)">
-                            <span>Sisa Stok: <span x-text="selectedProduct.stok_harian"></span></span>
+                        <template x-if="productStatus(selectedProduct) === 'tersedia'">
+                            <span>Tersedia (Stok: <span x-text="selectedProduct.stok_harian"></span>)</span>
                         </template>
-                        <template x-if="!isProductAvailable(selectedProduct)">
-                            <span>Stok Habis</span>
+                        <template x-if="productStatus(selectedProduct) === 'perlu_dibuat'">
+                            <span>Perlu Dibuat &bull; Est. <span x-text="selectedProduct.estimasi_jam"></span> Jam</span>
+                        </template>
+                        <template x-if="productStatus(selectedProduct) === 'habis'">
+                            <span>Habis</span>
                         </template>
                     </span>
 
@@ -67,6 +74,9 @@
                     <div class="rounded-[12px] bg-[#f8f8f8] p-3.5 text-[14px] text-[#545454] space-y-1">
                         <p><strong class="text-black">Berat bersih:</strong> <span x-text="(selectedProduct.berat_gram || 200) + ' gram'"></span></p>
                         <p><strong class="text-black">Saran saji:</strong> <span x-text="selectedProduct.catatan_saran || 'Nikmati selagi hangat.'"></span></p>
+                        <p x-show="selectedProduct.bisa_dibuat_po && (getCartQty(selectedProduct.id) + detailQty) > selectedProduct.stok_harian" class="text-amber-800 font-medium pt-1">
+                            Info PO: Sebagian/seluruh pesanan akan dibuatkan segar (estimasi <span x-text="selectedProduct.estimasi_jam"></span> jam).
+                        </p>
                     </div>
 
                     <div class="pt-2 flex flex-wrap items-center gap-3">
@@ -99,7 +109,7 @@
                             class="flex-1 min-h-[48px] px-6 rounded-[100px] type-control inline-flex items-center justify-center transition-colors"
                             :class="isProductAvailable(selectedProduct) ? 'bg-[#f85322] hover:bg-[#e14416] text-white cursor-pointer' : 'bg-[#eeeeec] text-[#545454] cursor-not-allowed'"
                         >
-                            <span x-text="isProductAvailable(selectedProduct) ? 'Tambah ke Keranjang' : 'Stok Habis'"></span>
+                            <span x-text="isProductAvailable(selectedProduct) ? 'Tambah ke Keranjang' : 'Habis'"></span>
                         </button>
                     </div>
                 </div>

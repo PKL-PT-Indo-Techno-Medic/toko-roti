@@ -18,6 +18,8 @@ class DashboardController extends Controller
         $jumlahTransaksiHariIni = (clone $transaksiHariIniQuery)->count();
         $itemTerjualHariIni = (clone $transaksiHariIniQuery)->sum('total_item');
         $totalStokTersedia = ProdukRoti::where('is_tersedia', true)->sum('stok_harian');
+        $pesananPerluDiproses = Transaksi::where('status_pesanan', 'diproses')->count();
+        $pesananSiapDiambil = Transaksi::where('status_pesanan', 'siap_diambil')->count();
 
         $pesananTerbaru = Transaksi::with('pelanggan')
             ->latest()
@@ -33,6 +35,8 @@ class DashboardController extends Controller
             'jumlahTransaksiHariIni',
             'itemTerjualHariIni',
             'totalStokTersedia',
+            'pesananPerluDiproses',
+            'pesananSiapDiambil',
             'pesananTerbaru',
             'ringkasanStok'
         ));

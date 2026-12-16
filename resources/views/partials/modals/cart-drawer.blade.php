@@ -77,7 +77,12 @@
                             <p class="font-semibold text-[16px] text-black truncate" x-text="item.nama_produk"></p>
                             <p class="text-[14px] text-[#545454] tabular-nums" x-text="formatPrice(item.harga_jual) + ' / pcs'"></p>
                             <p class="text-[12px] text-[#421b11] mt-0.5">
-                                Sisa stok harian: <span x-text="item.stok_harian"></span>
+                                Sisa stok etalase: <span x-text="item.stok_harian"></span>
+                                <template x-if="item.qty > item.stok_harian">
+                                    <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">
+                                        (<span x-text="Math.min(item.qty, item.stok_harian)"></span> stok, <span x-text="item.qty - Math.min(item.qty, item.stok_harian)"></span> dibuat &bull; Est. <span x-text="item.estimasi_jam"></span> jam)
+                                    </span>
+                                </template>
                             </p>
 
                             <div class="mt-2.5 flex items-center justify-between gap-2">
@@ -94,7 +99,7 @@
                                     <button
                                         type="button"
                                         @click="updateCartQty(item.id, 1)"
-                                        :disabled="item.qty >= item.stok_harian"
+                                        :disabled="(!item.bisa_dibuat_po && item.qty >= item.stok_harian) || item.qty >= 100"
                                         aria-label="Tambah kuantitas item"
                                         class="size-[36px] rounded-full hover:bg-[#f8f8f8] inline-flex items-center justify-center font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                     >

@@ -13,6 +13,12 @@ return [
     | a conventional file to locate the various service credentials.
     |
     */
+    'midtrans' => [
+        'server_key' => env('MIDTRANS_SERVER_KEY'),
+        'client_key' => env('MIDTRANS_CLIENT_KEY'),
+        'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
+    ],
+
     'whatsapp' => [
         'mock' => env('WHATSAPP_MOCK', false),
         'fonnte_url' => env('WHATSAPP_FONNTE_URL', 'https://api.fonnte.com/send'),

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <style>
         body { font-family: Arial, sans-serif; font-size: 11px; color: #333; }
-        h2, h3 { color: #1659A7; margin-bottom: 6px; }
+        h2, h3 { color: #6B3318; margin-bottom: 6px; }
         table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
         th, td { border: 1px solid #cbd5e1; padding: 6px; text-align: left; }
         th { background-color: #f1f5f9; }

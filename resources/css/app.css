@@ -85,6 +85,14 @@
         display: none !important;
     }
 
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: #E8DDD2;
+    }
+
     :focus-visible {
         outline: 2px solid var(--action-orange);
         outline-offset: 3px;

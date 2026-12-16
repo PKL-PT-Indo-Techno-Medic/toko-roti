@@ -14,12 +14,16 @@ class DetailTransaksi extends Model
         'jumlah',
         'harga_satuan',
         'subtotal',
+        'jumlah_dari_stok',
+        'jumlah_perlu_dibuat',
     ];
 
     protected $casts = [
         'jumlah' => 'integer',
         'harga_satuan' => 'decimal:2',
         'subtotal' => 'decimal:2',
+        'jumlah_dari_stok' => 'integer',
+        'jumlah_perlu_dibuat' => 'integer',
     ];
 
     public function transaksi()
