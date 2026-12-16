@@ -34,7 +34,7 @@
       "tokoh_nama": "Ibu Sari Rahmawati",
       "tokoh_peran": "/Kepala Baker",
       "tokoh_bio": "Lebih dari 12 tahun memandu dapur Toko Roti Makmur Sejahtera Abadi dalam menghadirkan roti sourdough, brownies fudge, dan pastry renyah setiap pagi.",
-      "foto_utama": "/assets/figma/chef-portrait.png",
+      "foto_utama": "/assets/figma/chef-portrait.png?v=2",
       "foto_utama_alt": "Kepala Baker Toko Roti Makmur Sejahtera Abadi memegang kue segar",
       "caption_baris": [
         "Dipanggang Segar",
@@ -146,6 +146,76 @@
       "nama": "Rina Wijaya",
       "peran": "Pelanggan Hantaran",
       "inisial": "RW",
+      "avatar": null
+    },
+    {
+      "id": 4,
+      "badge": "Ulasan Pelanggan",
+      "bintang": 5,
+      "kutipan": "\"Croissant Almond-nya renyah di luar dan lembut di dalam. Pesan pagi lewat web lalu ambil sore sepulang kerja, semuanya sudah siap di meja kasir.\"",
+      "nama": "Dimas Pratama",
+      "peran": "Pelanggan Harian",
+      "inisial": "DP",
+      "avatar": null
+    },
+    {
+      "id": 5,
+      "badge": "Ulasan Pelanggan",
+      "bintang": 5,
+      "kutipan": "\"Pelayanannya ramah dan cepat. Saya sering pesan paket kue untuk arisan keluarga dan selalu datang tepat waktu dengan kemasan yang rapi.\"",
+      "nama": "Nadia Kusuma",
+      "peran": "Pelanggan Acara",
+      "inisial": "NK",
+      "avatar": null
+    },
+    {
+      "id": 6,
+      "badge": "Ulasan Pelanggan",
+      "bintang": 5,
+      "kutipan": "\"Roti Tawar Gandumnya lembut tanpa bahan pengawet dan pas sekali untuk sarapan anak-anak sebelum sekolah. Harga sangat sebanding dengan kualitasnya.\"",
+      "nama": "Hendra Gunawan",
+      "peran": "Pelanggan Keluarga",
+      "inisial": "HG",
+      "avatar": null
+    },
+    {
+      "id": 7,
+      "badge": "Ulasan Pelanggan",
+      "bintang": 5,
+      "kutipan": "\"Fitur cek status pesanan pakai nomor invoice bikin tenang banget. Bisa tahu kapan roti selesai dipanggang tanpa perlu bolak-balik chat admin.\"",
+      "nama": "Sinta Permata",
+      "peran": "Pelanggan Online",
+      "inisial": "SP",
+      "avatar": null
+    },
+    {
+      "id": 8,
+      "badge": "Ulasan Pelanggan",
+      "bintang": 5,
+      "kutipan": "\"Roti Sourdough Klasik di sini punya kerak yang renyah dan rasa fermentasi yang pas. Selalu jadi pilihan utama kami saat menjamu tamu di rumah.\"",
+      "nama": "Budi Santoso",
+      "peran": "Pelanggan Tetap",
+      "inisial": "BS",
+      "avatar": null
+    },
+    {
+      "id": 9,
+      "badge": "Ulasan Pelanggan",
+      "bintang": 5,
+      "kutipan": "\"Pesan paket kue ulang tahun lewat pre-order ternyata praktis sekali. Desainnya rapi, manisnya tidak berlebihan, dan seluruh keluarga menyukainya.\"",
+      "nama": "Clarissa Tan",
+      "peran": "Pelanggan Pre-Order",
+      "inisial": "CT",
+      "avatar": null
+    },
+    {
+      "id": 10,
+      "badge": "Ulasan Pelanggan",
+      "bintang": 5,
+      "kutipan": "\"Muffin Bluberi dan Donat Bomboloninya selalu ludes duluan di kantor kami. Pembayaran QRIS cepat dan pengemasannya sangat menjaga kesegaran roti.\"",
+      "nama": "Fajar Nugroho",
+      "peran": "Pelanggan Kantor",
+      "inisial": "FN",
       "avatar": null
     }
   ],

@@ -1,92 +1,72 @@
 <section
     id="testimoni"
-    class="scroll-mt-[76px] bg-white pt-[56px] md:pt-[72px] pb-[64px] md:pb-[80px] px-5 md:px-10 xl:px-[100px]"
+    class="scroll-mt-[76px] bg-white pt-[56px] md:pt-[72px] pb-[64px] md:pb-[80px] relative overflow-hidden"
 >
-    <div class="max-w-[1240px] mx-auto flex flex-col items-center gap-[18px]">
+    <div class="max-w-[1240px] mx-auto px-5 md:px-10 xl:px-0 flex flex-col items-center gap-[14px]">
         <h2 class="type-section-heading text-black text-center">
             Apa Kata Pelanggan Kami
         </h2>
 
-        <p class="max-w-[720px] type-label-small text-[#545454] text-center">
+        <p class="max-w-[680px] type-label-small text-[#545454] text-center">
             Cerita nyata dari pelanggan setia Toko Roti Makmur Sejahtera Abadi yang menikmati roti segar dan kemudahan pemesanan mandiri setiap hari.
         </p>
+    </div>
 
-        <article class="w-full max-w-[720px] bg-[#f8f8f8] rounded-[20px] px-6 sm:px-[34px] py-[30px] flex flex-col gap-[18px]">
-            <div class="flex items-center justify-between gap-3">
-                <div class="bg-[#eeeeec] rounded-[16px] px-[14px] py-[6px] inline-flex items-center">
-                    <span class="type-label-small text-[#545454]" x-text="currentTestimonial.badge"></span>
-                </div>
+    <!-- Horizontal Scroll Track (Smooth horizontal drag & swipe without arrow buttons) -->
+    <div class="relative mt-8 md:mt-10 max-w-[1440px] mx-auto">
+        <!-- Soft Edge Fade Overlays (Desktop) -->
+        <div class="hidden md:block pointer-events-none absolute inset-y-0 left-0 w-[10%] lg:w-[14%] bg-gradient-to-r from-white via-white/75 to-transparent z-10" aria-hidden="true"></div>
+        <div class="hidden md:block pointer-events-none absolute inset-y-0 right-0 w-[10%] lg:w-[14%] bg-gradient-to-l from-white via-white/75 to-transparent z-10" aria-hidden="true"></div>
 
-                <div class="flex items-center gap-2">
-                    <button
-                        type="button"
-                        @click="prevTestimonial()"
-                        aria-label="Testimoni sebelumnya"
-                        class="size-[44px] rounded-full inline-flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
+        <div
+            data-testimonial-viewport
+            class="overflow-x-auto no-scrollbar overscroll-x-contain px-5 md:px-12 pb-2 select-none cursor-grab active:cursor-grabbing"
+        >
+            <div data-testimonial-track class="flex flex-nowrap gap-[20px] lg:gap-[24px] items-stretch w-max">
+                <template x-for="item in testimoni" :key="item.id">
+                    <article
+                        class="w-[300px] sm:w-[360px] md:w-[420px] lg:w-[460px] shrink-0 bg-[#f8f8f8] rounded-[20px] border border-black/8 px-6 sm:px-7 py-6 sm:py-7 flex flex-col justify-between gap-5 transition-shadow duration-200 hover:shadow-[var(--shadow-card-hover)]"
                     >
-                        <img src="/assets/figma/arrow-prev.svg" alt="" width="44" height="44" class="size-[40px]">
-                    </button>
-                    <button
-                        type="button"
-                        @click="nextTestimonial()"
-                        aria-label="Testimoni berikutnya"
-                        class="size-[44px] rounded-full inline-flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
-                    >
-                        <img src="/assets/figma/arrow-next.svg" alt="" width="44" height="44" class="size-[40px]">
-                    </button>
-                </div>
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-1 text-[#ffa726] text-[17px] leading-none" aria-label="Rating 5 dari 5 bintang">
+                                    <span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span>
+                                </div>
+
+                                <span class="rounded-full border border-black/15 bg-white px-3.5 py-1 text-[12px] sm:text-[13px] font-medium text-[#545454]" x-text="item.badge"></span>
+                            </div>
+
+                            <blockquote class="text-[15px] md:text-[16px] leading-[1.65] font-medium text-black min-h-[104px]" x-text="item.kutipan"></blockquote>
+                        </div>
+
+                        <div class="pt-4 border-t border-black/10 flex items-center gap-3">
+                            <div class="size-[42px] rounded-full overflow-hidden shrink-0 bg-[#421b11] flex items-center justify-center text-[#fff3e7] font-semibold text-[14px]">
+                                <template x-if="item.avatar">
+                                    <picture class="w-full h-full block">
+                                        <source :srcset="webpSrc(item.avatar)" type="image/webp">
+                                        <img
+                                            :src="webpSrc(item.avatar)"
+                                            :alt="'Foto profil ' + item.nama"
+                                            width="42"
+                                            height="42"
+                                            loading="lazy"
+                                            decoding="async"
+                                            class="w-full h-full object-cover"
+                                        >
+                                    </picture>
+                                </template>
+                                <template x-if="!item.avatar">
+                                    <span x-text="item.inisial || 'TR'"></span>
+                                </template>
+                            </div>
+                            <div>
+                                <p class="text-[15px] font-semibold text-black leading-snug" x-text="item.nama"></p>
+                                <p class="text-[13px] text-[#545454]" x-text="item.peran"></p>
+                            </div>
+                        </div>
+                    </article>
+                </template>
             </div>
-
-            <div class="text-[16px] leading-[20px] font-medium tracking-[2px] text-[#421b11]" aria-label="Rating 5 dari 5 bintang">
-                ★★★★★
-            </div>
-
-            <blockquote class="type-body-regular text-black min-h-[72px]" x-text="currentTestimonial.kutipan"></blockquote>
-
-            <div class="flex items-center justify-between gap-4 pt-1">
-                <div class="flex items-center gap-[12px]">
-                    <div class="size-[40px] rounded-[20px] overflow-hidden shrink-0 bg-[#421b11] flex items-center justify-center text-[#fff3e7] font-semibold text-[14px]">
-                        <template x-if="currentTestimonial.avatar">
-                            <picture class="w-full h-full block">
-                                <source :srcset="webpSrc(currentTestimonial.avatar)" type="image/webp">
-                                <img
-                                    :src="webpSrc(currentTestimonial.avatar)"
-                                    :alt="'Foto profil ' + currentTestimonial.nama"
-                                    width="40"
-                                    height="40"
-                                    loading="lazy"
-                                    decoding="async"
-                                    class="w-full h-full object-cover"
-                                >
-                            </picture>
-                        </template>
-                        <template x-if="!currentTestimonial.avatar">
-                            <span x-text="currentTestimonial.inisial || 'TR'"></span>
-                        </template>
-                    </div>
-                    <div>
-                        <p class="type-card-heading text-black" x-text="currentTestimonial.nama"></p>
-                        <p class="type-label-small text-[#545454]" x-text="currentTestimonial.peran"></p>
-                    </div>
-                </div>
-
-                <!-- Indicator Dots -->
-                <div class="flex items-center gap-0.5" aria-label="Pilih testimoni">
-                    <template x-for="(t, idx) in testimoni" :key="t.id">
-                        <button
-                            type="button"
-                            @click="activeTestimonial = idx"
-                            :aria-label="'Tampilkan testimoni ' + (idx + 1)"
-                            class="min-w-[24px] min-h-[24px] inline-flex items-center justify-center cursor-pointer"
-                        >
-                            <span
-                                class="h-2.5 rounded-full transition-all block"
-                                :class="activeTestimonial === idx ? 'w-6 bg-[#421b11]' : 'w-2.5 bg-[#a3a3a3]/50 hover:bg-[#545454]'"
-                            ></span>
-                        </button>
-                    </template>
-                </div>
-            </div>
-        </article>
+        </div>
     </div>
 </section>

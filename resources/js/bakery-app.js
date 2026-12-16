@@ -973,7 +973,7 @@ export function registerBakeryStore(Alpine) {
 
         webpSrc(path) {
             if (!path || typeof path !== 'string') return '';
-            return path.endsWith('.png') ? path.replace(/\.png$/i, '.webp') : path;
+            return /\.png(\?.*)?$/i.test(path) ? path.replace(/\.png(?=(\?|$))/i, '.webp') : path;
         },
     }));
 }

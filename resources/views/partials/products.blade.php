@@ -132,13 +132,13 @@
             </button>
         </div>
 
-        <!-- Horizontal Scroll Track (Pinned horizontal scroll on >=768px, touch swipe on <768px) -->
+        <!-- Horizontal Scroll Track (Smooth horizontal drag, swipe, or arrow scroll on all viewports) -->
         <div
             x-show="!catalogLoading && !catalogError && filteredProducts.length > 0"
             data-catalog-viewport
-            class="mt-[36px] md:mt-[44px] overflow-x-auto snap-x snap-mandatory no-scrollbar md:overflow-hidden motion-reduce:overflow-x-auto pb-2 md:pb-0"
+            class="mt-[36px] md:mt-[44px] overflow-x-auto no-scrollbar overscroll-x-contain pb-2 select-none cursor-grab active:cursor-grabbing"
         >
-            <div data-catalog-track class="flex flex-nowrap gap-[20px] lg:gap-[29px] items-start w-max will-change-transform">
+            <div data-catalog-track class="flex flex-nowrap gap-[20px] lg:gap-[29px] items-start w-max">
                 <template x-for="product in filteredProducts" :key="product.id">
                     <article
                         class="w-[292px] sm:w-[332px] lg:w-[394px] shrink-0 snap-start flex flex-col gap-[20px]"
@@ -238,7 +238,7 @@
         <div class="mt-6 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#545454]">
             <p>
                 Menampilkan <strong class="text-black" x-text="filteredProducts.length"></strong> varian panggangan.
-                <span class="hidden md:inline">Gulir halaman atau gunakan tombol panah untuk melihat semua varian.</span>
+                <span class="hidden md:inline">Geser kartu ke samping atau gunakan tombol panah untuk melihat semua varian.</span>
                 <span class="md:hidden">Geser kartu ke samping untuk melihat varian lainnya.</span>
             </p>
             <div class="flex items-center gap-3">
@@ -254,9 +254,21 @@
                 <button
                     type="button"
                     @click="openCartDrawer()"
-                    class="min-h-[36px] px-3.5 rounded-full border border-[#421b11]/25 text-[#421b11] hover:bg-[#421b11] hover:text-white font-medium transition-colors cursor-pointer"
+                    :aria-label="'Buka keranjang belanja, ' + cartTotalItems + ' item'"
+                    title="Buka Keranjang Belanja"
+                    class="relative min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full border border-[#421b11]/20 text-[#421b11] hover:bg-[#421b11] hover:text-white transition-colors cursor-pointer"
                 >
-                    Buka Keranjang (<span x-text="cartTotalItems">0</span>)
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="9" cy="20" r="1.5"/>
+                        <circle cx="18" cy="20" r="1.5"/>
+                        <path d="M2.5 3.5h2.4l2.2 11.2a1.5 1.5 0 0 0 1.5 1.2h9.8a1.5 1.5 0 0 0 1.45-1.15L21.5 7.5H6.2"/>
+                    </svg>
+                    <span
+                        x-show="cartTotalItems > 0"
+                        x-cloak
+                        x-text="cartTotalItems"
+                        class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#f85322] text-white text-[11px] leading-none font-bold inline-flex items-center justify-center tabular-nums shadow-sm ring-2 ring-white"
+                    ></span>
                 </button>
             </div>
         </div>

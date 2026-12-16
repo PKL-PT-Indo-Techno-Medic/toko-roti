@@ -6,11 +6,12 @@ gsap.registerPlugin(ScrollTrigger);
 let activeCatalogTrigger = null;
 let activeChefTrigger = null;
 let activeMatchMedia = null;
+let activeGlideControllers = null;
 let resizeObserver = null;
 let resizeTimer = null;
 let activeOptions = {
-    onStageChange: () => {},
-    onDesktopModeChange: () => {},
+    onStageChange: () => { },
+    onDesktopModeChange: () => { },
 };
 
 function rebuildMatchMedia() {
@@ -24,9 +25,20 @@ function rebuildMatchMedia() {
     const heroEl = document.querySelector('[data-hero-section]');
     const heroBg = document.querySelector('[data-hero-parallax="bg"]');
     const heroFloat = document.querySelectorAll('[data-hero-parallax="float"]');
+    const heroCroissant = document.querySelector('[data-hero-parallax="croissant"]');
+    const heroShadow = document.querySelector('[data-hero-parallax="shadow"]');
 
+    const promoEl = document.querySelector('#promo');
+    const promoCards = document.querySelectorAll('[data-promo-card]');
+    const promoMedia = document.querySelectorAll('[data-promo-media]');
     const catalogEl = document.querySelector('#katalog');
-    const catalogViewport = document.querySelector('[data-catalog-viewport]');
+    const catalogHeading = catalogEl?.querySelector('h2');
+    const testimonialEl = document.querySelector('#testimoni');
+    const testimonialHeading = testimonialEl?.querySelector('h2');
+    const ctaEl = document.querySelector('#pemesanan');
+    const ctaContent = document.querySelector('[data-cta-parallax="content"]');
+    const ctaPastries = document.querySelector('[data-cta-parallax="pastries"]');
+
     const catalogTrack = document.querySelector('[data-catalog-track]');
 
     const chefEl = document.querySelector('#keunggulan');
@@ -60,9 +72,10 @@ function rebuildMatchMedia() {
         if (heroEl && heroFloat.length > 0) {
             gsap.fromTo(
                 heroFloat,
-                { y: 0 },
+                { y: 0, rotation: 0 },
                 {
-                    y: () => heroEl.offsetHeight * 0.42,
+                    y: -110,
+                    rotation: (idx) => (idx % 2 === 0 ? -14 : 14),
                     ease: 'none',
                     scrollTrigger: {
                         trigger: heroEl,
@@ -75,29 +88,158 @@ function rebuildMatchMedia() {
             );
         }
 
-        // 2. Horizontal scroll daftar produk di Section/Products
-        if (catalogEl && catalogViewport && catalogTrack) {
-            gsap.set(catalogTrack, { x: 0 });
-            const getDistance = () => Math.max(0, catalogTrack.scrollWidth - catalogViewport.clientWidth);
+        if (heroEl && heroCroissant) {
+            gsap.fromTo(
+                heroCroissant,
+                { y: 0, scale: 1 },
+                {
+                    y: -48,
+                    scale: 1.03,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: heroEl,
+                        start: 'top top',
+                        end: 'bottom top',
+                        scrub: true,
+                        invalidateOnRefresh: true,
+                    },
+                }
+            );
+        }
 
-            if (getDistance() > 8) {
-                const tween = gsap.to(catalogTrack, {
-                    x: () => -getDistance(),
+        if (heroEl && heroShadow) {
+            gsap.fromTo(
+                heroShadow,
+                { y: 0, scale: 1, opacity: 1 },
+                {
+                    y: -26,
+                    scale: 0.88,
+                    opacity: 0.3,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: heroEl,
+                        start: 'top top',
+                        end: 'bottom top',
+                        scrub: true,
+                        invalidateOnRefresh: true,
+                    },
+                }
+            );
+        }
+
+        // Parallax heading Katalog & Testimoni
+        if (catalogEl && catalogHeading) {
+            gsap.fromTo(
+                catalogHeading,
+                { y: 24 },
+                {
+                    y: -14,
                     ease: 'none',
                     scrollTrigger: {
                         trigger: catalogEl,
-                        start: 'top 76px',
-                        end: () => `+=${Math.max(getDistance() + 180, 420)}`,
-                        pin: true,
-                        pinSpacing: true,
-                        scrub: 0.7,
-                        anticipatePin: 1,
+                        start: 'top bottom',
+                        end: 'bottom top',
+                        scrub: true,
                         invalidateOnRefresh: true,
                     },
-                });
-                activeCatalogTrigger = tween.scrollTrigger;
-            }
+                }
+            );
         }
+
+        // Parallax kartu & visual Promo (#promo)
+        if (promoEl && promoCards.length > 0) {
+            gsap.fromTo(
+                promoCards,
+                { y: (idx) => (idx === 1 ? 42 : 20) },
+                {
+                    y: (idx) => (idx === 1 ? -24 : -10),
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: promoEl,
+                        start: 'top bottom',
+                        end: 'bottom top',
+                        scrub: true,
+                        invalidateOnRefresh: true,
+                    },
+                }
+            );
+        }
+
+        if (promoEl && promoMedia.length > 0) {
+            gsap.fromTo(
+                promoMedia,
+                { y: 28 },
+                {
+                    y: -28,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: promoEl,
+                        start: 'top bottom',
+                        end: 'bottom top',
+                        scrub: true,
+                        invalidateOnRefresh: true,
+                    },
+                }
+            );
+        }
+
+        if (testimonialEl && testimonialHeading) {
+            gsap.fromTo(
+                testimonialHeading,
+                { y: 22 },
+                {
+                    y: -12,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: testimonialEl,
+                        start: 'top bottom',
+                        end: 'bottom top',
+                        scrub: true,
+                        invalidateOnRefresh: true,
+                    },
+                }
+            );
+        }
+
+        // Parallax section pemesanan bawah (#pemesanan)
+        if (ctaEl && ctaContent) {
+            gsap.fromTo(
+                ctaContent,
+                { y: -22 },
+                {
+                    y: 14,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: ctaEl,
+                        start: 'top bottom',
+                        end: 'bottom bottom',
+                        scrub: true,
+                        invalidateOnRefresh: true,
+                    },
+                }
+            );
+        }
+
+        if (ctaEl && ctaPastries) {
+            gsap.fromTo(
+                ctaPastries,
+                { y: 54, scale: 1.06 },
+                {
+                    y: 0,
+                    scale: 1,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: ctaEl,
+                        start: 'top bottom',
+                        end: 'bottom bottom',
+                        scrub: true,
+                        invalidateOnRefresh: true,
+                    },
+                }
+            );
+        }
+
+        // 2. Horizontal scroll daftar produk menggunakan drag/swipe langsung di [data-catalog-viewport]
 
         // 3. Pinned Section 3 Tahap di Section/Chef spotlight (#keunggulan)
         if (chefEl) {
@@ -158,7 +300,7 @@ function rebuildMatchMedia() {
             gsap.set(catalogTrack, { clearProps: 'transform' });
         }
 
-        return () => {};
+        return () => { };
     });
 
     // Reduced motion: disable all scroll transforms, keep everything readable
@@ -166,9 +308,17 @@ function rebuildMatchMedia() {
         activeOptions.onDesktopModeChange(false);
         if (heroBg) gsap.set(heroBg, { clearProps: 'transform' });
         if (heroFloat.length > 0) gsap.set(heroFloat, { clearProps: 'transform' });
+        if (heroCroissant) gsap.set(heroCroissant, { clearProps: 'transform' });
+        if (heroShadow) gsap.set(heroShadow, { clearProps: 'transform,opacity' });
+        if (catalogHeading) gsap.set(catalogHeading, { clearProps: 'transform' });
+        if (promoCards.length > 0) gsap.set(promoCards, { clearProps: 'transform' });
+        if (promoMedia.length > 0) gsap.set(promoMedia, { clearProps: 'transform' });
+        if (testimonialHeading) gsap.set(testimonialHeading, { clearProps: 'transform' });
+        if (ctaContent) gsap.set(ctaContent, { clearProps: 'transform' });
+        if (ctaPastries) gsap.set(ctaPastries, { clearProps: 'transform' });
         if (catalogTrack) gsap.set(catalogTrack, { clearProps: 'transform' });
         if (chefProgressBar) gsap.set(chefProgressBar, { scaleX: 1 });
-        return () => {};
+        return () => { };
     });
 
     activeMatchMedia = mm;
@@ -176,8 +326,8 @@ function rebuildMatchMedia() {
 
 export function initScrollEffects(options = {}) {
     activeOptions = {
-        onStageChange: options.onStageChange || (() => {}),
-        onDesktopModeChange: options.onDesktopModeChange || (() => {}),
+        onStageChange: options.onStageChange || (() => { }),
+        onDesktopModeChange: options.onDesktopModeChange || (() => { }),
     };
 
     rebuildMatchMedia();
@@ -225,7 +375,230 @@ export function initScrollEffects(options = {}) {
         resizeObserver.observe(catalogTrack);
     }
 
+    // Shared smooth horizontal drag (with momentum) + trackpad/Shift+wheel glide (no GSAP pin)
+    const glideControllers = new WeakMap();
+    const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const attachHorizontalDragAndWheel = (viewport) => {
+        if (!viewport) return () => {};
+        let dragStartX = null;
+        let dragStartScrollLeft = 0;
+        let lastPointerX = 0;
+        let lastPointerTime = 0;
+        let velocity = 0;
+        let didDrag = false;
+        let targetScroll = viewport.scrollLeft;
+        let currentScroll = viewport.scrollLeft;
+        let rafId = null;
+
+        const clampScroll = (val) => {
+            const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+            return Math.min(max, Math.max(0, val));
+        };
+
+        const stopGlide = () => {
+            if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+        };
+
+        const startGlide = () => {
+            if (prefersReducedMotion()) {
+                stopGlide();
+                viewport.scrollLeft = clampScroll(targetScroll);
+                currentScroll = viewport.scrollLeft;
+                return;
+            }
+            if (rafId !== null) return;
+            const step = () => {
+                const clampedTarget = clampScroll(targetScroll);
+                targetScroll = clampedTarget;
+                const diff = clampedTarget - currentScroll;
+                if (Math.abs(diff) < 0.45) {
+                    currentScroll = clampedTarget;
+                    viewport.scrollLeft = clampedTarget;
+                    rafId = null;
+                    return;
+                }
+                currentScroll += diff * 0.16;
+                viewport.scrollLeft = currentScroll;
+                rafId = requestAnimationFrame(step);
+            };
+            rafId = requestAnimationFrame(step);
+        };
+
+        glideControllers.set(viewport, {
+            scrollByStep(deltaX) {
+                if (rafId === null) {
+                    currentScroll = viewport.scrollLeft;
+                    targetScroll = currentScroll;
+                }
+                targetScroll = clampScroll(targetScroll + deltaX);
+                startGlide();
+            },
+        });
+
+        const onPointerDown = (e) => {
+            if (e.pointerType === 'touch' || e.button !== 0) return;
+            stopGlide();
+            dragStartX = e.clientX;
+            dragStartScrollLeft = viewport.scrollLeft;
+            lastPointerX = e.clientX;
+            lastPointerTime = performance.now();
+            velocity = 0;
+            didDrag = false;
+        };
+
+        const onPointerMove = (e) => {
+            if (dragStartX === null) return;
+            const now = performance.now();
+            const dt = now - lastPointerTime;
+            if (dt > 2) {
+                const instVel = (lastPointerX - e.clientX) / dt;
+                velocity = velocity * 0.55 + instVel * 0.45;
+                lastPointerX = e.clientX;
+                lastPointerTime = now;
+            }
+            const dx = dragStartX - e.clientX;
+            if (Math.abs(dx) > 5) {
+                didDrag = true;
+            }
+            if (didDrag) {
+                const next = clampScroll(dragStartScrollLeft + dx);
+                viewport.scrollLeft = next;
+                currentScroll = next;
+                targetScroll = next;
+            }
+        };
+
+        const onPointerUp = () => {
+            if (dragStartX === null) return;
+            const elapsedSinceMove = performance.now() - lastPointerTime;
+            dragStartX = null;
+            if (didDrag && elapsedSinceMove < 90 && Math.abs(velocity) > 0.04) {
+                currentScroll = viewport.scrollLeft;
+                targetScroll = clampScroll(currentScroll + velocity * 260);
+                startGlide();
+            }
+            if (didDrag) {
+                setTimeout(() => {
+                    didDrag = false;
+                }, 0);
+            }
+        };
+
+        const onClickCapture = (e) => {
+            if (!didDrag) return;
+            e.preventDefault();
+            e.stopPropagation();
+            didDrag = false;
+        };
+
+        const onDragStart = (e) => {
+            e.preventDefault();
+        };
+
+        const onWheel = (e) => {
+            const maxScrollLeft = viewport.scrollWidth - viewport.clientWidth;
+            if (maxScrollLeft <= 0) return;
+
+            const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+                ? e.deltaX
+                : (e.shiftKey ? e.deltaY : 0);
+            if (Math.abs(delta) < 1) return;
+
+            e.preventDefault();
+            if (rafId === null) {
+                currentScroll = viewport.scrollLeft;
+                targetScroll = currentScroll;
+            }
+            targetScroll = clampScroll(targetScroll + delta * 1.15);
+            startGlide();
+        };
+
+        viewport.addEventListener('pointerdown', onPointerDown);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
+        viewport.addEventListener('click', onClickCapture, true);
+        viewport.addEventListener('dragstart', onDragStart);
+        viewport.addEventListener('wheel', onWheel, { passive: false });
+
+        return () => {
+            stopGlide();
+            glideControllers.delete(viewport);
+            viewport.removeEventListener('pointerdown', onPointerDown);
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerUp);
+            viewport.removeEventListener('click', onClickCapture, true);
+            viewport.removeEventListener('dragstart', onDragStart);
+            viewport.removeEventListener('wheel', onWheel);
+        };
+    };
+
+    const cleanupCatalogDrag = attachHorizontalDragAndWheel(document.querySelector('[data-catalog-viewport]'));
+    const cleanupTestimonialDrag = attachHorizontalDragAndWheel(document.querySelector('[data-testimonial-viewport]'));
+
+    activeGlideControllers = glideControllers;
+
+    // Interactive cursor depth parallax on hero croissant & side icons (desktop only, no scroll collision)
+    const heroSection = document.querySelector('[data-hero-section]');
+    const heroFloatImgs = Array.from(document.querySelectorAll('[data-hero-parallax="float"] img'));
+    const heroCroissantPic = document.querySelector('[data-hero-parallax="croissant"] picture');
+    let heroCleanupMouse = () => {};
+    if (heroSection && !prefersReducedMotion() && (heroFloatImgs.length > 0 || heroCroissantPic)) {
+        const floatQuick = heroFloatImgs.map((el) => ({
+            x: gsap.quickTo(el, 'x', { duration: 0.65, ease: 'power3.out' }),
+            y: gsap.quickTo(el, 'y', { duration: 0.65, ease: 'power3.out' }),
+        }));
+        const croissantQuick = heroCroissantPic
+            ? {
+                  x: gsap.quickTo(heroCroissantPic, 'x', { duration: 0.7, ease: 'power3.out' }),
+                  y: gsap.quickTo(heroCroissantPic, 'y', { duration: 0.7, ease: 'power3.out' }),
+              }
+            : null;
+
+        const onHeroMove = (e) => {
+            if (window.innerWidth < 768) return;
+            const rect = heroSection.getBoundingClientRect();
+            const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+            const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+            floatQuick.forEach((q, idx) => {
+                const factor = idx % 2 === 0 ? -24 : 24;
+                q.x(nx * factor);
+                q.y(ny * 18);
+            });
+            if (croissantQuick) {
+                croissantQuick.x(nx * 18);
+                croissantQuick.y(ny * 12);
+            }
+        };
+
+        const onHeroLeave = () => {
+            floatQuick.forEach((q) => {
+                q.x(0);
+                q.y(0);
+            });
+            if (croissantQuick) {
+                croissantQuick.x(0);
+                croissantQuick.y(0);
+            }
+        };
+
+        heroSection.addEventListener('pointermove', onHeroMove);
+        heroSection.addEventListener('pointerleave', onHeroLeave);
+        heroCleanupMouse = () => {
+            heroSection.removeEventListener('pointermove', onHeroMove);
+            heroSection.removeEventListener('pointerleave', onHeroLeave);
+        };
+    }
+
     return () => {
+        heroCleanupMouse();
+        cleanupCatalogDrag();
+        cleanupTestimonialDrag();
         if (refreshRaf !== null) {
             cancelAnimationFrame(refreshRaf);
             refreshRaf = null;
@@ -271,6 +644,12 @@ export function scrollCatalogByStep(direction = 1) {
         const targetProgress = Math.min(1, Math.max(0, st.progress + direction * stepProgress));
         const targetY = st.start + targetProgress * span;
         window.scrollTo({ top: targetY, behavior: 'smooth' });
+        return;
+    }
+
+    const controller = activeGlideControllers?.get(viewport);
+    if (controller) {
+        controller.scrollByStep(direction * cardStep);
         return;
     }
 

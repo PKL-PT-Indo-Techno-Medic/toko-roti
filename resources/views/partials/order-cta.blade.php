@@ -1,8 +1,8 @@
 <section
     id="pemesanan"
-    class="scroll-mt-[76px] bg-[#ea3d2c] pt-[64px] md:pt-[72px] px-5 md:px-10 xl:px-[100px] overflow-hidden"
+    class="scroll-mt-[76px] bg-[#ea3d2c] pt-[64px] md:pt-[72px] overflow-hidden"
 >
-    <div class="max-w-[1240px] mx-auto flex flex-col items-center gap-[18px] text-center">
+    <div data-cta-parallax="content" class="max-w-[1240px] mx-auto px-5 md:px-10 xl:px-0 flex flex-col items-center gap-[18px] text-center">
         <h2 class="type-section-heading text-[#fff3e7]">
             {{ $bakery['order_cta']['judul'] ?? 'Siap Menikmati Roti Hangat?' }}
         </h2>
@@ -29,25 +29,25 @@
             </button>
         </div>
 
-        <p class="text-[13px] text-[#fff3e7]/90 pt-1">
+        <p class="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[13px] text-[#fff3e7]/90 pt-1">
             <span class="font-semibold">{{ $bakery['brand']['nama_resmi'] ?? 'Toko Roti Makmur Sejahtera Abadi' }}</span>
-            &bull; {{ $bakery['brand']['alamat'] ?? 'Jl. Ahmad Yani No. 128, Bandung' }}
-            &bull; {{ $bakery['brand']['jam_operasional'] ?? 'Setiap Hari, 07.00 - 21.00 WIB' }}
+            <span>{{ $bakery['brand']['alamat'] ?? 'Jl. Ahmad Yani No. 128, Bandung' }}</span>
+            <span>{{ $bakery['brand']['jam_operasional'] ?? 'Setiap Hari, 07.00 - 21.00 WIB' }}</span>
         </p>
+    </div>
 
-        <div class="w-full max-w-[824px] h-[100px] mt-[8px] overflow-hidden">
-            <picture class="w-full h-full block">
-                <source srcset="/assets/figma/cta-pastries.webp" type="image/webp">
-                <img
-                    src="/assets/figma/cta-pastries.png"
-                    alt="Deretan pastry gulung kismis panggangan hangat Toko Roti Makmur Sejahtera Abadi"
-                    width="824"
-                    height="100"
-                    loading="lazy"
-                    decoding="async"
-                    class="w-full h-full object-cover object-top"
-                >
-            </picture>
-        </div>
+    <div data-cta-parallax="pastries" class="w-full mt-8 md:mt-10 overflow-hidden select-none pointer-events-none">
+        <picture class="w-full block">
+            <source srcset="/assets/figma/cta-pastries.webp?v=3" type="image/webp">
+            <img
+                src="/assets/figma/cta-pastries.png?v=3"
+                alt="Deretan roti, croissant, dan pastry panggangan hangat Toko Roti Makmur Sejahtera Abadi"
+                width="1920"
+                height="549"
+                loading="lazy"
+                decoding="async"
+                class="w-full h-[140px] sm:h-[190px] md:h-[250px] lg:h-[300px] xl:h-[340px] object-cover object-top block"
+            >
+        </picture>
     </div>
 </section>

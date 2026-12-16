@@ -25,7 +25,7 @@
                     Keranjang Belanja
                 </h3>
                 <p class="text-[13px] text-[#fff47b]">
-                    <span x-text="cartTotalItems">0</span> item dipilih &bull; Tanpa perlu akun
+                    <span x-text="cartTotalItems">0</span> item dipilih
                 </p>
             </div>
             <button

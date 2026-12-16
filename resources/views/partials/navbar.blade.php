@@ -20,15 +20,25 @@
             <a href="#testimoni" class="min-h-[44px] inline-flex items-center hover:text-[#fff47b] transition-colors">Testimoni</a>
         </nav>
 
-        <div class="flex items-center gap-2 sm:gap-[20px] xl:gap-[31px] shrink-0">
+        <div class="flex items-center gap-2 sm:gap-[16px] xl:gap-[22px] shrink-0">
             <button
                 type="button"
                 @click="openCartDrawer()"
-                class="min-h-[44px] px-2.5 inline-flex items-center gap-1.5 text-[15px] sm:text-[16px] leading-[20px] font-medium tracking-[-0.25px] text-white hover:text-[#fff47b] transition-colors cursor-pointer"
+                class="relative min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full text-white hover:text-[#fff47b] hover:bg-white/10 transition-colors cursor-pointer"
                 :aria-label="'Buka keranjang belanja, ' + cartTotalItems + ' item'"
+                title="Keranjang Belanja"
             >
-                <span>Keranjang</span>
-                <span class="tabular-nums">(<span x-text="cartTotalFormattedCount">00</span>)</span>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="9" cy="20" r="1.5"/>
+                    <circle cx="18" cy="20" r="1.5"/>
+                    <path d="M2.5 3.5h2.4l2.2 11.2a1.5 1.5 0 0 0 1.5 1.2h9.8a1.5 1.5 0 0 0 1.45-1.15L21.5 7.5H6.2"/>
+                </svg>
+                <span
+                    x-show="cartTotalItems > 0"
+                    x-cloak
+                    x-text="cartTotalItems"
+                    class="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#f85322] text-white text-[11px] leading-none font-bold inline-flex items-center justify-center tabular-nums shadow-sm ring-2 ring-[#421b11]"
+                ></span>
             </button>
 
             <button
