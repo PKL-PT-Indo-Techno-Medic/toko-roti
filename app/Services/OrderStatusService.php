@@ -6,7 +6,6 @@ use App\Jobs\SendWhatsAppJob;
 use App\Models\ProdukRoti;
 use App\Models\Transaksi;
 use App\Models\User;
-use App\Models\WhatsappLog;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -112,7 +111,7 @@ class OrderStatusService
             ]);
 
             // Kirim notifikasi WhatsApp otomatis lewat Fonnte setelah commit DB
-            $this->dispatchStatusWhatsApp($lockedTrx, $statusBaru);
+            $this->dispatchStatusWhatsApp($lockedTrx, $statusBaru, $actor);
 
             return $lockedTrx;
         });
@@ -173,7 +172,7 @@ class OrderStatusService
                 'konteks'                 => $konteks,
             ]);
 
-            $this->dispatchStatusWhatsApp($lockedTrx, $statusTujuan, dpBaruLunas: true);
+            $this->dispatchStatusWhatsApp($lockedTrx, $statusTujuan, $actor, dpBaruLunas: true);
 
             return $lockedTrx;
         });
@@ -271,101 +270,33 @@ class OrderStatusService
                 'konteks'      => $konteks,
             ]);
 
-            $this->dispatchStatusWhatsApp($lockedTrx, 'selesai');
+            $this->dispatchStatusWhatsApp($lockedTrx, 'selesai', $actor);
 
             return $lockedTrx;
         });
     }
 
     /**
-     * Builder Pesan WhatsApp Fonnte yang spesifik per status & metode penerimaan.
+     * Builder Pesan WhatsApp Fonnte yang terpusat via WhatsAppMessageFormatter.
      */
-    private function dispatchStatusWhatsApp(Transaksi $trx, string $status, bool $dpBaruLunas = false): void
-    {
+    private function dispatchStatusWhatsApp(
+        Transaksi $trx,
+        string $status,
+        ?User $actor = null,
+        bool $dpBaruLunas = false
+    ): void {
         $nomorWa = $trx->pelanggan?->no_whatsapp;
         if (empty($nomorWa)) {
             return;
         }
 
-        $nama = $trx->pelanggan->nama ?? 'Pelanggan';
-        $inv = $trx->nomor_invoice;
-        $isDiantar = ($trx->metode_pengiriman ?? 'ambil_toko') === 'diantar';
-        $linkLacak = $trx->kode_tracking ? route('lacak.show', $trx->kode_tracking) : url('/');
-        $estimasiTeks = $trx->waktu_ambil
-            ? $trx->waktu_ambil->format('d M Y, H:i').' WIB'
-            : 'Akan segera dikonfirmasi oleh kasir';
-        $sisa = (float) $trx->sisa_tagihan;
-        $barisSisa = $sisa > 0
-            ? "\n• Sisa Pelunasan: *Rp ".number_format($sisa, 0, ',', '.')."*"
-            : "\n• Status Pembayaran: *LUNAS*";
-        $catatanOp = $trx->info_operasional ? "\n• Info Toko/Kurir: {$trx->info_operasional}" : '';
-
-        [$jenisPesan, $isiPesan] = match ($status) {
-            'masuk_antrean' => [
-                'notif_antrean',
-                "Halo {$nama},\n"
-                .($dpBaruLunas ? "*DP LUNAS!* " : '')
-                ."Pesanan *{$inv}* telah masuk ke *ANTREAN DAPUR* karena pesanan sedang ramai.\n"
-                ."• Estimasi Selesai: *{$estimasiTeks}*{$barisSisa}{$catatanOp}\n\n"
-                ."Pantau progres roti Anda secara langsung:\n{$linkLacak}",
-            ],
-            'diproses' => [
-                $dpBaruLunas ? 'struk_pembelian' : 'notif_baking',
-                "Halo {$nama},\n"
-                .($dpBaruLunas ? "*DP LUNAS!* " : '')
-                ."Pesanan *{$inv}* saat ini berstatus: *"
-                .($isDiantar ? 'PERSIAPAN & BAKING' : 'SEDANG DIBUAT')
-                ."* di dapur Toko Roti Makmur Sejahtera Abadi.\n"
-                ."• Estimasi Siap: *{$estimasiTeks}*{$barisSisa}{$catatanOp}\n\n"
-                ."Pantau status pesanan Anda:\n{$linkLacak}",
-            ],
-            'siap_diambil' => [
-                'notif_siap_ambil',
-                "Halo {$nama},\n"
-                ."Kabar baik! Pesanan *{$inv}* sudah *READY / SIAP DIAMBIL* di Toko Roti Makmur Sejahtera Abadi.\n"
-                ."• Jadwal Ambil: {$estimasiTeks}{$barisSisa}{$catatanOp}\n\n"
-                ."Tunjukkan nomor invoice ini kepada kasir saat pengambilan.\n{$linkLacak}",
-            ],
-            'dikirim' => [
-                'notif_pengantaran',
-                "Halo {$nama},\n"
-                ."Pesanan *{$inv}* sudah selesai dipanggang dan *SEDANG DIANTAR KURIR* ke alamat:\n"
-                .($trx->alamat_pengiriman ?? $trx->pelanggan->alamat ?? '-')
-                ."{$barisSisa}{$catatanOp}\n\n"
-                ."Mohon pastikan nomor Anda aktif untuk dihubungi kurir.\n{$linkLacak}",
-            ],
-            'selesai' => [
-                'notif_selesai',
-                "Halo {$nama},\n"
-                ."Pesanan *{$inv}* telah *SELESAI & LUNAS*.\n"
-                ."Terima kasih telah mempercayakan roti Anda kepada *Toko Roti Makmur Sejahtera Abadi*. Sampai jumpa di pesanan berikutnya!",
-            ],
-            'batal' => [
-                'notif_batal',
-                "Halo {$nama},\n"
-                ."Mohon maaf, pesanan *{$inv}* berstatus *DIBATALKAN* (melewati batas waktu pembayaran DP atau dibatalkan oleh toko).\n"
-                ."Silakan lakukan pemesanan ulang melalui website kami jika masih berminat.",
-            ],
-            default => [null, null],
-        };
+        [$jenisPesan, $isiPesan] = app(WhatsAppMessageFormatter::class)
+            ->untukStatus($trx, $status, $actor, $dpBaruLunas);
 
         if ($jenisPesan && $isiPesan) {
-            $log = WhatsappLog::create([
-                'transaksi_id'     => $trx->id,
-                'tujuan_nomor'     => WhatsAppService::normalizePhone($nomorWa),
-                'jenis_pesan'      => $jenisPesan,
-                'isi_pesan'        => $isiPesan,
-                'status_kirim'     => 'antrean',
-                'jumlah_percobaan' => 0,
-            ]);
-
-            SendWhatsAppJob::dispatch(
-                $trx->id,
-                $nomorWa,
-                $jenisPesan,
-                $isiPesan,
-                $log->id
-            )->afterCommit();
+            DB::afterCommit(function () use ($trx, $nomorWa, $jenisPesan, $isiPesan) {
+                SendWhatsAppJob::dispatch($trx->id, $nomorWa, $jenisPesan, $isiPesan);
+            });
         }
     }
 }

@@ -3,11 +3,11 @@
 @section('heading', 'Manajemen Pembuatan Roti & Antrean Dapur')
 
 @section('content')
-<!-- 1. Kartu Pengaturan Global Toko (Default 5 Jam & Jam Operasional) -->
+<!-- 1. Kartu Pengaturan Global & Profil Toko -->
 <div class="bg-white p-5 rounded-xl shadow-sm">
     <div class="mb-4">
-        <h3 class="font-semibold text-base text-[#6B3318]">Pengaturan Waktu Pembuatan Default & Jam Operasional</h3>
-        <p class="text-xs text-gray-500">Berlaku otomatis untuk semua produk yang tidak memiliki estimasi khusus, serta menjadi batas minimal jadwal pengambilan di halaman pelanggan.</p>
+        <h3 class="font-semibold text-base text-[#6B3318]">Pengaturan Waktu Pembuatan Default, Jam Operasional &amp; Profil Toko</h3>
+        <p class="text-xs text-gray-500">Berlaku otomatis untuk estimasi produk serta info toko (alamat, kontak, Google Maps) yang tampil di struk &amp; WhatsApp pelanggan.</p>
     </div>
 
     <form method="POST" action="{{ route('admin.produksi.pengaturan') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end text-sm">
@@ -30,8 +30,36 @@
                    class="w-full border border-[#DFD2C5] rounded-lg px-3 py-2" required>
         </div>
         <div>
-            <button type="submit" class="w-full px-4 py-2 bg-[#6B3318] hover:bg-[#421B11] text-white rounded-lg font-medium">
-                Simpan Pengaturan
+            <label class="block font-medium mb-1">Nama Toko</label>
+            <input type="text" name="nama_toko" maxlength="150"
+                   value="{{ old('nama_toko', $namaToko) }}"
+                   class="w-full border border-[#DFD2C5] rounded-lg px-3 py-2"
+                   placeholder="Toko Roti Makmur Sejahtera Abadi">
+        </div>
+        <div class="md:col-span-2">
+            <label class="block font-medium mb-1">Alamat Lengkap Toko</label>
+            <input type="text" name="alamat_toko" maxlength="300"
+                   value="{{ old('alamat_toko', $alamatToko) }}"
+                   class="w-full border border-[#DFD2C5] rounded-lg px-3 py-2"
+                   placeholder="Jl. Raya Makmur Sejahtera No. 88...">
+        </div>
+        <div>
+            <label class="block font-medium mb-1">Kontak / WA Kasir</label>
+            <input type="text" name="kontak_toko" maxlength="50"
+                   value="{{ old('kontak_toko', $kontakToko) }}"
+                   class="w-full border border-[#DFD2C5] rounded-lg px-3 py-2"
+                   placeholder="0851-9124-1440">
+        </div>
+        <div>
+            <label class="block font-medium mb-1">Link Google Maps Toko</label>
+            <input type="url" name="link_maps_toko" maxlength="300"
+                   value="{{ old('link_maps_toko', $linkMapsToko) }}"
+                   class="w-full border border-[#DFD2C5] rounded-lg px-3 py-2"
+                   placeholder="https://maps.google.com/?q=...">
+        </div>
+        <div class="md:col-span-4 flex justify-end">
+            <button type="submit" class="px-5 py-2.5 bg-[#6B3318] hover:bg-[#421B11] text-white rounded-lg font-medium">
+                Simpan Pengaturan &amp; Profil Toko
             </button>
         </div>
     </form>

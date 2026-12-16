@@ -175,12 +175,15 @@ class DpAndTrackingFlowTest extends TestCase
         $this->assertSame('2026-12-16 15:30', $transaksi->waktu_ambil->format('Y-m-d H:i'));
         $this->assertSame('Antrean Oven #2', $transaksi->info_operasional);
 
-        // WA Antrean mencatat estimasi dari kasir
+        // WA Antrean mencatat estimasi dari kasir, rincian item, nama kasir, dan alamat toko
         $waAntrean = WhatsappLog::where('transaksi_id', $transaksi->id)
             ->where('jenis_pesan', 'notif_antrean')
             ->firstOrFail();
         $this->assertStringContainsString('ANTREAN DAPUR', $waAntrean->isi_pesan);
         $this->assertStringContainsString('16 Dec 2026, 15:30 WIB', $waAntrean->isi_pesan);
+        $this->assertStringContainsString('Roti Sobek Cokelat', $waAntrean->isi_pesan);
+        $this->assertStringContainsString($admin->name, $waAntrean->isi_pesan);
+        $this->assertStringContainsString('Alamat Toko', $waAntrean->isi_pesan);
 
         // Masuk Antrean Dapur (/admin/produksi) & terhitung sebagai omzet sah
         $this->actingAs($admin)
@@ -366,8 +369,10 @@ class DpAndTrackingFlowTest extends TestCase
         // Setelah DP lunas, halaman /berhasil bisa dibuka dan cek-status mengembalikan is_paid=true
         $this->getJson(route('lacak.cek-status', $transaksi->kode_tracking))
             ->assertOk()
+            ->assertHeader('Pragma', 'no-cache')
             ->assertJsonPath('is_paid', true)
-            ->assertJsonPath('redirect_url', route('lacak.berhasil', $transaksi->kode_tracking));
+            ->assertJsonPath('status_label', 'Sedang Dibuat')
+            ->assertJsonPath('berhasil_url', route('lacak.berhasil', $transaksi->kode_tracking));
 
         $this->get(route('lacak.berhasil', $transaksi->kode_tracking))
             ->assertOk()
@@ -505,7 +510,7 @@ class DpAndTrackingFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('is_paid', true)
             ->assertJsonPath('status_pembayaran', 'dp_lunas')
-            ->assertJsonPath('redirect_url', route('lacak.berhasil', $transaksi->kode_tracking));
+            ->assertJsonPath('berhasil_url', route('lacak.berhasil', $transaksi->kode_tracking));
 
         $transaksi->refresh();
         $this->assertSame('diproses', $transaksi->status_pesanan);
@@ -646,5 +651,92 @@ class DpAndTrackingFlowTest extends TestCase
         $this->assertSame('diproses', $transaksi->status_pesanan);
         $this->assertSame('dp_lunas', $transaksi->status_pembayaran);
         $this->assertSame(2, $produk->fresh()->stok_harian);
+    }
+
+    public function test_force_cek_status_bypasses_auto_lock_and_updates_store_profile_in_wa(): void
+    {
+        config([
+            'services.whatsapp.mock' => true,
+            'services.midtrans.server_key' => 'SB-Mid-server-TESTKEY',
+            'services.midtrans.is_production' => false,
+        ]);
+
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
+        // Admin perbarui profil toko lewat /admin/produksi/pengaturan
+        $this->actingAs($admin)
+            ->put(route('admin.produksi.pengaturan'), [
+                'estimasi_buat_default_jam' => 5,
+                'jam_buka_toko' => '08:00',
+                'jam_tutup_toko' => '20:00',
+                'nama_toko' => 'Bakery MSA Utama',
+                'alamat_toko' => 'Jl. Malioboro No. 10, Yogyakarta',
+                'kontak_toko' => '0811-2233-4455',
+                'link_maps_toko' => 'https://maps.google.com/?q=Malioboro',
+            ])
+            ->assertRedirect(route('admin.produksi.index'));
+
+        Http::fakeSequence()
+            ->push([
+                'status_code' => '201',
+                'transaction_id' => 'trx-force-333',
+                'qr_string' => '000201010212FORCE',
+                'actions' => [[
+                    'name' => 'generate-qr-code',
+                    'url' => 'https://api.sandbox.midtrans.com/v2/qris/trx-force-333/qr-code',
+                ]],
+            ], 200)
+            ->push([
+                'status_code' => '200',
+                'transaction_status' => 'pending',
+                'gross_amount' => '20000.00',
+            ], 200)
+            ->push([
+                'status_code' => '200',
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+                'gross_amount' => '20000.00',
+                'transaction_id' => 'trx-force-333',
+            ], 200);
+
+        $kategori = Kategori::create(['nama_kategori' => 'Roti']);
+        $produk = ProdukRoti::create([
+            'kategori_id' => $kategori->id,
+            'nama_produk' => 'Focaccia',
+            'harga_jual' => 20000,
+            'stok_harian' => 3,
+            'is_tersedia' => true,
+        ]);
+
+        $this->postJson(route('publik.checkout.store'), [
+            'nama' => 'Bima',
+            'no_whatsapp' => '081255554444',
+            'metode_pengiriman' => 'ambil_toko',
+            'metode_pembayaran' => 'qris',
+            'items' => [['produk_roti_id' => $produk->id, 'jumlah' => 2]],
+        ])->assertCreated();
+
+        $transaksi = Transaksi::firstOrFail();
+
+        // Auto poll (force=0) mengunci midtrans_auto_lock selama 5 detik (status masih pending)
+        $this->getJson(route('lacak.cek-status', $transaksi->kode_tracking))
+            ->assertOk()
+            ->assertJsonPath('is_paid', false);
+
+        // Klik tombol manual (?force=1) langsung menembus auto_lock & memakai midtrans_force_lock
+        $this->getJson(route('lacak.cek-status', ['kode_tracking' => $transaksi->kode_tracking, 'force' => 1]))
+            ->assertOk()
+            ->assertJsonPath('is_paid', true)
+            ->assertJsonPath('status_pembayaran', 'dp_lunas')
+            ->assertJsonPath('feedback_message', 'Pembayaran QRIS berhasil diverifikasi!');
+
+        // WA struk_pembelian memuat profil toko terbaru & rincian item
+        $waLunas = WhatsappLog::where('transaksi_id', $transaksi->id)
+            ->where('jenis_pesan', 'struk_pembelian')
+            ->firstOrFail();
+        $this->assertStringContainsString('Bakery MSA Utama', $waLunas->isi_pesan);
+        $this->assertStringContainsString('Jl. Malioboro No. 10, Yogyakarta', $waLunas->isi_pesan);
+        $this->assertStringContainsString('0811-2233-4455', $waLunas->isi_pesan);
+        $this->assertStringContainsString('Focaccia', $waLunas->isi_pesan);
     }
 }

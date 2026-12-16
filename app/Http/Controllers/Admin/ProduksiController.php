@@ -14,10 +14,15 @@ class ProduksiController extends Controller
 {
     public function index()
     {
-        // 1. Pengaturan Global Toko
+        // 1. Pengaturan Global Toko (1 query via allCached)
+        $allSettings = PengaturanToko::allCached();
         $estimasiDefault = PengaturanToko::defaultEstimasiJam();
-        $jamBuka = (string) PengaturanToko::getValue('jam_buka_toko', '07:00');
-        $jamTutup = (string) PengaturanToko::getValue('jam_tutup_toko', '21:00');
+        $jamBuka = (string) ($allSettings['jam_buka_toko'] ?? '07:00');
+        $jamTutup = (string) ($allSettings['jam_tutup_toko'] ?? '21:00');
+        $namaToko = (string) ($allSettings['nama_toko'] ?? 'Toko Roti Makmur Sejahtera Abadi');
+        $alamatToko = (string) ($allSettings['alamat_toko'] ?? '');
+        $kontakToko = (string) ($allSettings['kontak_toko'] ?? '');
+        $linkMapsToko = (string) ($allSettings['link_maps_toko'] ?? '');
 
         // 2. Daftar Produk untuk atur estimasi khusus & izin PO
         $produks = ProdukRoti::with('kategori')->orderBy('nama_produk')->get();
@@ -44,6 +49,10 @@ class ProduksiController extends Controller
             'estimasiDefault',
             'jamBuka',
             'jamTutup',
+            'namaToko',
+            'alamatToko',
+            'kontakToko',
+            'linkMapsToko',
             'produks',
             'rekapDapur',
             'antreanPesanan'
@@ -54,8 +63,12 @@ class ProduksiController extends Controller
     {
         $validated = $request->validate([
             'estimasi_buat_default_jam' => ['required', 'integer', 'min:1', 'max:168'],
-            'jam_buka_toko'             => ['required', 'date_format:H:i'],
-            'jam_tutup_toko'            => ['required', 'date_format:H:i', 'after:jam_buka_toko'],
+            'jam_buka_toko' => ['required', 'date_format:H:i'],
+            'jam_tutup_toko' => ['required', 'date_format:H:i', 'after:jam_buka_toko'],
+            'nama_toko' => ['nullable', 'string', 'max:150'],
+            'alamat_toko' => ['nullable', 'string', 'max:300'],
+            'kontak_toko' => ['nullable', 'string', 'max:50'],
+            'link_maps_toko' => ['nullable', 'url', 'max:300'],
         ], [
             'jam_tutup_toko.after' => 'Jam tutup harus lebih lambat daripada jam buka toko.',
         ]);
@@ -64,8 +77,14 @@ class ProduksiController extends Controller
         PengaturanToko::setValue('jam_buka_toko', $validated['jam_buka_toko']);
         PengaturanToko::setValue('jam_tutup_toko', $validated['jam_tutup_toko']);
 
+        foreach (['nama_toko', 'alamat_toko', 'kontak_toko', 'link_maps_toko'] as $kunci) {
+            if (array_key_exists($kunci, $validated) && $validated[$kunci] !== null && trim((string) $validated[$kunci]) !== '') {
+                PengaturanToko::setValue($kunci, trim((string) $validated[$kunci]));
+            }
+        }
+
         return redirect()->route('admin.produksi.index')
-            ->with('success', 'Pengaturan durasi pembuatan & jam operasional toko berhasil disimpan.');
+            ->with('success', 'Pengaturan durasi pembuatan, jam operasional & profil toko berhasil disimpan.');
     }
 
     public function updateProduk(Request $request)

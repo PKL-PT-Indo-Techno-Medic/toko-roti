@@ -29,7 +29,7 @@ Route::post('/checkout/dp', [PublicOrderController::class, 'store'])
 Route::get('/lacak/{kode_tracking}', [PublicOrderController::class, 'track'])
     ->name('lacak.show');
 Route::get('/lacak/{kode_tracking}/cek-status', [PublicOrderController::class, 'cekStatus'])
-    ->middleware('throttle:30,1')
+    ->middleware('throttle:60,1')
     ->name('lacak.cek-status');
 Route::get('/lacak/{kode_tracking}/qris-image', [PublicOrderController::class, 'downloadQris'])
     ->name('lacak.qris-download');

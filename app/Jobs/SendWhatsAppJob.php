@@ -14,7 +14,7 @@ class SendWhatsAppJob implements ShouldQueue
     use Queueable;
 
     public int $tries = 3;
-    public array $backoff = [10, 30, 60];
+    public array $backoff = [5, 15, 30];
 
     public function __construct(
         public ?int $transaksiId,

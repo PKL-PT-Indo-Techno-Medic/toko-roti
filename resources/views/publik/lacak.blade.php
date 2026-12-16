@@ -3,25 +3,151 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lacak Pesanan {{ $transaksi->nomor_invoice }} - Toko Roti MSA</title>
+    <title>Lacak &amp; Pembayaran {{ $transaksi->nomor_invoice }} - Toko Roti MSA</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         body { font-family: 'Inter', Arial, sans-serif; color: #333333; }
         [x-cloak] { display: none !important; }
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            70% { transform: scale(1.06); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop { animation: popIn 0.35s ease-out forwards; }
     </style>
 </head>
-<body class="bg-gray-50 min-h-screen py-8 px-4">
-<div class="max-w-2xl mx-auto space-y-5">
+@php
+    $initialLabel = match ($transaksi->status_pesanan) {
+        'menunggu_dp'   => 'Menunggu Pembayaran DP',
+        'masuk_antrean' => 'Masuk Antrean Dapur',
+        'diproses'      => ($transaksi->metode_pengiriman === 'diantar' ? 'Persiapan & Baking' : 'Sedang Dibuat'),
+        'siap_diambil'  => 'Ready / Siap Diambil',
+        'dikirim'       => 'Sedang Diantar Kurir',
+        'selesai'       => 'Selesai',
+        'batal'         => 'Dibatalkan',
+        default         => ucfirst((string) $transaksi->status_pesanan),
+    };
+@endphp
+<body class="bg-gray-50 min-h-screen py-8 px-4 pb-24"
+      x-data="orderTracker({
+          initialStatus: @js($transaksi->status_pesanan),
+          initialPaymentStatus: @js($transaksi->status_pembayaran),
+          initialLabel: @js($initialLabel),
+          deadlineIso: @js($transaksi->batas_bayar_dp?->toIso8601String()),
+          cekStatusUrl: @js(route('lacak.cek-status', $transaksi->kode_tracking)),
+          berhasilUrl: @js(route('lacak.berhasil', $transaksi->kode_tracking))
+      })">
 
-    <!-- Header Toko -->
-    <div class="bg-[#421B11] text-white p-6 rounded-2xl shadow-sm flex flex-wrap justify-between items-center gap-3">
-        <div>
-            <p class="text-xs text-[#E2C8B2] uppercase tracking-wider">Toko Roti Makmur Sejahtera Abadi</p>
-            <h1 class="text-xl font-bold mt-0.5">{{ $transaksi->nomor_invoice }}</h1>
-            <p class="text-xs text-[#E2C8B2] mt-1">Atas nama: {{ $transaksi->pelanggan->nama ?? 'Pelanggan' }}</p>
+<!-- 1. FLOATING TOAST NOTIFIKASI LIVE (Pojok Kanan Atas) -->
+<div x-show="toast.show"
+     x-cloak
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0 translate-y-2"
+     x-transition:enter-end="opacity-100 translate-y-0"
+     x-transition:leave="transition ease-in duration-150"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0"
+     class="fixed top-4 right-4 z-50 max-w-sm w-[calc(100%-2rem)] rounded-xl shadow-lg border p-4 flex items-start gap-3"
+     :class="toast.type === 'success' ? 'bg-[#2F8F64] text-white border-[#257451]' : (toast.type === 'warning' ? 'bg-amber-50 text-amber-900 border-amber-300' : 'bg-[#1659A7] text-white border-blue-800')">
+    <div class="flex-1 text-xs font-medium leading-relaxed" x-text="toast.message"></div>
+    <button type="button" @click="toast.show = false" class="text-sm font-bold opacity-80 hover:opacity-100">&times;</button>
+</div>
+
+<!-- 2. FLOATING MODAL PEMBAYARAN BERHASIL (Muncul di Halaman QRIS yang Sama + Tombol Tutup) -->
+<div x-show="showSuccessModal"
+     x-cloak
+     class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl text-center space-y-5 relative animate-pop">
+        <!-- Tombol Tutup Silang Pojok Kanan Atas -->
+        <button type="button"
+                @click="tutupModalSukses()"
+                aria-label="Tutup notifikasi"
+                class="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center text-lg font-bold">
+            &times;
+        </button>
+
+        <!-- Ikon Sukses Animasi -->
+        <div class="w-20 h-20 mx-auto rounded-full bg-[#2F8F64]/15 flex items-center justify-center">
+            <svg class="w-11 h-11 text-[#2F8F64]" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
         </div>
-        <x-status-badge :status="$transaksi->status_pesanan" :metode="$transaksi->metode_pengiriman ?? 'ambil_toko'" class="bg-white/95" />
+
+        <div class="space-y-1.5">
+            <span class="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#2F8F64]/15 text-[#2F8F64]">
+                Terverifikasi Otomatis
+            </span>
+            <h2 class="text-2xl font-bold text-[#333333]">Pembayaran DP Berhasil!</h2>
+            <p class="text-xs text-gray-500 leading-relaxed">
+                Terima kasih! Pembayaran DP Anda telah kami terima dan bukti konfirmasi lengkap telah dikirim ke WhatsApp Anda.
+            </p>
+        </div>
+
+        <div class="bg-gray-50 rounded-2xl border p-4 text-xs space-y-2 text-left">
+            <div class="flex justify-between">
+                <span class="text-gray-500">Nomor Invoice</span>
+                <span class="font-bold text-[#1659A7]">{{ $transaksi->nomor_invoice }}</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-gray-500">Nominal DP Dibayar</span>
+                <span class="font-bold text-[#2F8F64]" x-text="paidMeta.nominalDp"></span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-gray-500">Waktu Verifikasi</span>
+                <span class="font-medium" x-text="paidMeta.paidAt"></span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-gray-500">Status Pesanan</span>
+                <span class="font-bold text-[#1659A7]" x-text="statusLabel"></span>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+            <a :href="berhasilUrl"
+               class="flex-1 py-3 px-4 bg-[#1659A7] hover:bg-[#12488a] text-white rounded-xl text-xs font-semibold text-center">
+                Lihat &amp; Cetak Struk
+            </a>
+            <button type="button"
+                    @click="tutupModalSukses()"
+                    class="py-3 px-5 bg-gray-100 hover:bg-gray-200 text-[#333333] rounded-xl text-xs font-semibold">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 3. FLOATING ACTION BUTTON (FAB) "Cek Pembayaran" (Selalu mudah dijangkau saat layar QRIS aktif) -->
+<div x-show="statusPesanan === 'menunggu_dp' && !expired && !showSuccessModal"
+     x-cloak
+     class="fixed bottom-5 right-5 z-40">
+    <button type="button"
+            @click="cekStatus(true)"
+            x-bind:disabled="checking"
+            class="flex items-center gap-2.5 px-5 py-3.5 rounded-full bg-[#2F8F64] hover:bg-[#257451] disabled:bg-gray-400 text-white shadow-xl text-xs sm:text-sm font-semibold transition transform active:scale-95">
+        <svg x-show="checking" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+        </svg>
+        <svg x-show="!checking" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        <span x-text="checking ? 'Mengecek ke Midtrans...' : 'Cek Status Pembayaran'"></span>
+    </button>
+</div>
+
+<!-- KONTEN UTAMA HALAMAN -->
+<div class="max-w-2xl mx-auto space-y-5">
+    <!-- Header Toko & Status Live -->
+    <div class="bg-[#1659A7] text-white p-6 rounded-2xl shadow-sm flex flex-wrap justify-between items-center gap-3">
+        <div>
+            <p class="text-xs text-blue-100 uppercase tracking-wider">
+                {{ \App\Models\PengaturanToko::getValue('nama_toko', 'Toko Roti Makmur Sejahtera Abadi') }}
+            </p>
+            <h1 class="text-xl font-bold mt-0.5">{{ $transaksi->nomor_invoice }}</h1>
+            <p class="text-xs text-blue-100 mt-1">Atas nama: {{ $transaksi->pelanggan->nama ?? 'Pelanggan' }}</p>
+        </div>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-white text-[#1659A7]" x-text="statusLabel"></span>
     </div>
 
     @if(session('success'))
@@ -29,254 +155,171 @@
             {{ session('success') }}
         </div>
     @endif
-
     @if(session('error') || $errors->any())
         <div class="p-4 rounded-xl bg-red-50 border border-red-300 text-red-700 text-sm">
             {{ session('error') ?? $errors->first() }}
         </div>
     @endif
 
-    <!-- Blok Pembayaran DP (Hanya tampil jika status masih menunggu_dp) -->
+    <!-- Banner Status Lunas + Tombol Cetak (Muncul otomatis segera setelah bayar berhasil) -->
+    <div x-show="isPaid" x-cloak class="bg-[#2F8F64]/10 border border-[#2F8F64]/40 p-5 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-[#2F8F64] text-white flex items-center justify-center font-bold text-lg">&#10003;</div>
+            <div>
+                <h2 class="font-bold text-sm text-[#2F8F64]">Pembayaran DP Telah Terverifikasi</h2>
+                <p class="text-xs text-gray-600">Status pesanan Anda terpantau otomatis secara real-time di halaman ini.</p>
+            </div>
+        </div>
+        <a :href="berhasilUrl" class="px-4 py-2 bg-[#1659A7] hover:bg-[#12488a] text-white rounded-xl text-xs font-semibold">
+            Lihat &amp; Cetak Struk
+        </a>
+    </div>
+
+    <!-- BLOK QRIS / PEMBAYARAN DP (Otomatis hilang saat pembayaran berhasil) -->
     @if($transaksi->status_pesanan === 'menunggu_dp')
-        <div class="bg-white p-6 rounded-2xl border-2 border-[#1659A7]/30 shadow-sm space-y-5"
-             x-data="{
-                 deadline: new Date('{{ $transaksi->batas_bayar_dp?->toIso8601String() }}').getTime(),
-                 sisaTeks: 'Menghitung...',
-                 expired: false,
-                 paid: false,
-                 showCancelModal: false,
-                 cancelling: false,
-                 pollingTimer: null,
-                 init() {
-                     const tick = () => {
-                         const diff = this.deadline - Date.now();
-                         if (diff <= 0) {
-                             this.sisaTeks = 'Waktu pembayaran habis';
-                             this.expired = true;
-                             clearInterval(this.pollingTimer);
-                             return;
-                         }
-                         const m = Math.floor(diff / 60000);
-                         const s = Math.floor((diff % 60000) / 1000);
-                         this.sisaTeks = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-                     };
-                     tick();
-                     setInterval(tick, 1000);
-
-                     // Polling real-time setiap 3 detik (ala Shopee / TikTok Shop)
-                     const cekStatus = async () => {
-                         if (this.expired || this.paid) return;
-                         try {
-                             const res = await fetch('{{ route('lacak.cek-status', $transaksi->kode_tracking) }}', {
-                                 headers: { 'Accept': 'application/json' }
-                             });
-                             if (!res.ok) return;
-                             const data = await res.json();
-                             if (data.is_paid && data.redirect_url) {
-                                 this.paid = true;
-                                 clearInterval(this.pollingTimer);
-                                 setTimeout(() => { window.location.href = data.redirect_url; }, 1400);
-                             } else if (data.is_cancelled) {
-                                 clearInterval(this.pollingTimer);
-                                 window.location.reload();
-                             }
-                         } catch (e) {}
-                     };
-                     this.pollingTimer = setInterval(cekStatus, 3000);
-                 }
-             }">
-
-            <!-- Overlay Sukses Otomatis Menutup Layar QRIS -->
-            <template x-if="paid">
-                <div class="py-10 text-center space-y-3">
-                    <div class="w-16 h-16 mx-auto rounded-full bg-[#2F8F64]/15 text-[#2F8F64] flex items-center justify-center text-3xl font-bold">
-                        &#10003;
-                    </div>
-                    <h2 class="text-xl font-bold text-[#2F8F64]">Pembayaran DP Berhasil Terverifikasi!</h2>
-                    <p class="text-sm text-gray-500">Mengalihkan Anda ke halaman struk &amp; detail transaksi...</p>
+    <div x-show="statusPesanan === 'menunggu_dp' && !isPaid" class="bg-white p-6 rounded-2xl border-2 border-[#1659A7]/30 shadow-sm space-y-5">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+                    <h2 class="font-bold text-base text-[#1659A7]">
+                        {{ $transaksi->metode_pembayaran === 'qris' ? 'Scan atau Simpan QRIS Pembayaran DP' : 'Transfer Bank Pembayaran DP' }}
+                    </h2>
                 </div>
-            </template>
+                <p class="text-xs text-gray-500 mt-0.5">
+                    Sistem memeriksa pembayaran otomatis. Anda juga dapat menekan tombol hijau di kanan bawah.
+                </p>
+            </div>
+            <div class="text-right bg-red-50 px-3 py-1.5 rounded-lg border border-red-100">
+                <div class="text-[10px] uppercase text-red-500 font-semibold">Sisa Waktu</div>
+                <div class="text-base font-bold text-red-600 font-mono" x-text="sisaTeks"></div>
+            </div>
+        </div>
 
-            <!-- Layar Pembayaran Aktif (QRIS / Transfer) -->
-            <template x-if="!paid">
-                <div class="space-y-5">
-                    <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                <h2 class="font-bold text-base text-[#1659A7]">
-                                    {{ $transaksi->metode_pembayaran === 'qris' ? 'Scan atau Simpan QRIS Pembayaran DP' : 'Transfer Bank Pembayaran DP' }}
-                                </h2>
-                            </div>
-                            <p class="text-xs text-gray-500 mt-0.5">Halaman akan otomatis berpindah segera setelah pembayaran diterima.</p>
-                        </div>
-                        <div class="text-right bg-red-50 px-3 py-1.5 rounded-lg border border-red-100">
-                            <div class="text-[10px] uppercase text-red-500 font-semibold">Sisa Waktu</div>
-                            <div class="text-base font-bold text-red-600 font-mono" x-text="sisaTeks"></div>
-                        </div>
-                    </div>
+        <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-100 flex justify-between items-center">
+            <div>
+                <span class="text-xs text-gray-600 block">Nominal DP Wajib Dibayar</span>
+                <span class="text-[11px] text-[#1659A7]">Selesaikan sebelum waktu habis</span>
+            </div>
+            <span class="text-2xl font-bold text-[#1659A7]">Rp {{ number_format((float) $transaksi->nominal_dp, 0, ',', '.') }}</span>
+        </div>
 
-                    <!-- Nominal DP -->
-                    <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-100 flex justify-between items-center">
-                        <div>
-                            <span class="text-xs text-gray-600 block">Nominal DP yang Harus Dibayar</span>
-                            <span class="text-[11px] text-[#1659A7]">Pastikan nominal sesuai persis hingga digit terakhir</span>
-                        </div>
-                        <span class="text-2xl font-bold text-[#1659A7]">Rp {{ number_format((float) $transaksi->nominal_dp, 0, ',', '.') }}</span>
-                    </div>
+        @if($transaksi->metode_pembayaran === 'qris' && $transaksi->qris_url)
+            <div class="flex flex-col items-center text-center space-y-3 py-2">
+                <div class="p-4 bg-white rounded-2xl border-2 border-gray-200 shadow-sm inline-block">
+                    <img src="{{ $transaksi->qris_url }}"
+                         alt="QRIS Pembayaran {{ $transaksi->nomor_invoice }}"
+                         class="w-60 h-60 object-contain mx-auto">
+                </div>
 
-                    <!-- KARTU QRIS OTOMATIS (Jika metode QRIS & gambar tersedia) -->
-                    @if($transaksi->metode_pembayaran === 'qris' && $transaksi->qris_url)
-                        <div class="flex flex-col items-center text-center space-y-3 py-2">
-                            <div class="p-4 bg-white rounded-2xl border-2 border-gray-200 shadow-sm inline-block">
-                                <img src="{{ $transaksi->qris_url }}"
-                                     alt="QRIS Pembayaran {{ $transaksi->nomor_invoice }}"
-                                     class="w-60 h-60 object-contain mx-auto">
-                            </div>
-                            <div class="flex flex-wrap justify-center gap-2">
-                                <a href="{{ route('lacak.qris-download', $transaksi->kode_tracking) }}"
-                                   class="px-4 py-2 bg-[#1659A7] hover:bg-[#12488a] text-white rounded-lg text-xs font-semibold">
-                                    Simpan / Download Gambar QRIS
-                                </a>
-                                <button type="button" onclick="window.location.reload()"
-                                        class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-[#333333] rounded-lg text-xs font-semibold">
-                                    Cek Status Sekarang
-                                </button>
-                            </div>
-                            <ol class="text-left text-xs text-gray-600 bg-gray-50 p-3.5 rounded-xl border w-full space-y-1 list-decimal list-inside">
-                                <li>Buka aplikasi <strong>DANA, GoPay, OVO, ShopeePay, atau Mobile Banking</strong>.</li>
-                                <li>Pilih menu <strong>Scan QRIS</strong> lalu arahkan kamera ke layar, <em>atau</em> klik <strong>Simpan Gambar QRIS</strong> dan unggah dari galeri di aplikasi DANA.</li>
-                                <li>Selesaikan pembayaran. Jangan tutup halaman ini&mdash;status akan otomatis terverifikasi dalam beberapa detik.</li>
-                            </ol>
-                        </div>
+                <div class="flex flex-wrap justify-center gap-2">
+                    <a href="{{ route('lacak.qris-download', $transaksi->kode_tracking) }}"
+                       class="px-4 py-2 bg-[#1659A7] hover:bg-[#12488a] text-white rounded-lg text-xs font-semibold">
+                        Simpan / Download Gambar QRIS
+                    </a>
+                    <button type="button"
+                            @click="cekStatus(true)"
+                            x-bind:disabled="checking"
+                            class="px-4 py-2 bg-[#2F8F64] hover:bg-[#257451] disabled:bg-gray-300 text-white rounded-lg text-xs font-semibold">
+                        <span x-text="checking ? 'Memeriksa...' : 'Saya Sudah Bayar (Cek Sekarang)'"></span>
+                    </button>
+                </div>
+
+                <ol class="text-left text-xs text-gray-600 bg-gray-50 p-3.5 rounded-xl border w-full space-y-1 list-decimal list-inside">
+                    <li>Buka aplikasi <strong>DANA, GoPay, OVO, ShopeePay, atau Mobile Banking</strong>.</li>
+                    <li>Scan QRIS di atas <em>atau</em> klik <strong>Simpan Gambar QRIS</strong> lalu unggah dari galeri pada menu Scan QRIS di aplikasi Anda.</li>
+                    <li>Kembali ke halaman ini &mdash; notifikasi <strong>Pembayaran Berhasil</strong> akan langsung muncul otomatis.</li>
+                </ol>
+            </div>
+        @endif
+
+        <!-- Jalur Upload Screenshot Bukti Pembayaran (Transfer Bank / Klaim Manual Desktop) -->
+        <div class="pt-4 border-t space-y-3">
+            @if($transaksi->status_pembayaran === 'menunggu_verifikasi_dp')
+                <div class="p-4 rounded-xl bg-blue-50 border border-blue-200 text-sm text-[#1659A7]">
+                    <strong>Screenshot bukti pembayaran sudah diterima!</strong> Kasir sedang memverifikasi &mdash; halaman ini akan langsung menampilkan notifikasi berhasil begitu disetujui.
+                </div>
+            @else
+                <div class="text-xs text-gray-600 space-y-1">
+                    @if($transaksi->metode_pembayaran === 'transfer' || empty($transaksi->qris_url))
+                        <p class="font-semibold text-[#333333]">Rekening Transfer Bank Resmi:</p>
+                        <p class="p-2.5 bg-gray-50 border rounded-lg font-mono text-sm text-[#1659A7]">{{ $rekeningManual }}</p>
+                    @else
+                        <p class="font-medium text-gray-500">Bayar dari desktop / butuh verifikasi manual kasir? Unggah screenshot bukti pembayaran di sini:</p>
                     @endif
-
-                    <!-- JALUR UPLOAD SCREENSHOT BUKTI BAYAR (Wajib untuk Transfer Bank / Opsional Klaim Manual Desktop) -->
-                    <div class="pt-4 border-t space-y-3">
-                        @if($transaksi->status_pembayaran === 'menunggu_verifikasi_dp')
-                            <div class="p-4 rounded-xl bg-blue-50 border border-blue-200 text-sm text-[#1659A7]">
-                                <strong>Screenshot bukti pembayaran sudah diterima!</strong> Kasir/Admin sedang memverifikasi. Halaman ini tetap otomatis beralih begitu disetujui.
-                            </div>
-                        @else
-                            <div class="text-xs text-gray-600 space-y-1">
-                                @if($transaksi->metode_pembayaran === 'transfer' || empty($transaksi->qris_url))
-                                    <p class="font-semibold text-[#333333]">Rekening Transfer Bank Resmi:</p>
-                                    <p class="p-2.5 bg-gray-50 border rounded-lg font-mono text-sm text-[#1659A7]">{{ $rekeningManual }}</p>
-                                @else
-                                    <p class="font-medium text-gray-500">Sudah membayar via QRIS / Transfer namun belum terverifikasi otomatis? Unggah screenshot bukti pembayaran Anda di sini:</p>
-                                @endif
-                            </div>
-                            <form method="POST" action="{{ route('lacak.upload-dp', $transaksi->kode_tracking) }}" enctype="multipart/form-data" class="flex flex-wrap gap-2 items-center">
-                                @csrf
-                                <input type="file" name="bukti_dp" accept="image/*" required class="flex-1 text-xs border rounded-lg p-2 bg-white">
-                                <button type="submit" x-bind:disabled="expired"
-                                        class="px-4 py-2 bg-[#2F8F64] hover:bg-[#257451] disabled:bg-gray-300 text-white rounded-lg text-xs font-semibold">
-                                    Kirim Screenshot Bukti
-                                </button>
-                            </form>
-                        @endif
-                    </div>
-
-                    <!-- Tombol Batalkan Pembayaran & Kembali ke Landing Page dengan Keranjang Tersimpan -->
-                    <div class="pt-4 border-t flex flex-col sm:flex-row items-center justify-between gap-3">
-                        <p class="text-[11px] text-gray-500">
-                            Ingin mengubah roti, jumlah, atau metode pembayaran? Anda dapat membatalkan pembayaran ini dan keranjang Anda tetap tersimpan.
-                        </p>
-                        <button type="button"
-                                @click="showCancelModal = true"
-                                x-bind:disabled="expired || cancelling"
-                                class="shrink-0 px-4 py-2 rounded-lg border border-red-300 text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-xs font-semibold transition">
-                            Batalkan Pembayaran
-                        </button>
-                    </div>
-
-                    <!-- Modal Konfirmasi Pembatalan -->
-                    <div x-show="showCancelModal"
-                         x-cloak
-                         class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
-                            <h3 class="text-base font-bold text-[#333333]">Batalkan Pembayaran Ini?</h3>
-                            <p class="text-xs text-gray-600 leading-relaxed">
-                                QRIS untuk pesanan <strong>{{ $transaksi->nomor_invoice }}</strong> akan dibatalkan dan tidak jadi dibayar.
-                                Data pesanan tetap tersimpan di riwayat, dan <strong>seluruh isi keranjang Anda akan dikembalikan</strong> ke halaman utama.
-                            </p>
-
-                            <div class="flex justify-end gap-2 pt-2">
-                                <button type="button"
-                                        @click="showCancelModal = false"
-                                        class="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-semibold text-[#333333]">
-                                    Lanjut Bayar
-                                </button>
-
-                                <form method="POST"
-                                      action="{{ route('lacak.batalkan', $transaksi->kode_tracking) }}"
-                                      @submit="cancelling = true; clearInterval(pollingTimer);">
-                                    @csrf
-                                    <button type="submit"
-                                            x-bind:disabled="cancelling"
-                                            class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:bg-red-300 text-white text-xs font-semibold">
-                                        <span x-show="!cancelling">Ya, Batalkan &amp; Kembali</span>
-                                        <span x-show="cancelling">Membatalkan...</span>
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
                 </div>
-            </template>
+
+                <form method="POST"
+                      action="{{ route('lacak.upload-dp', $transaksi->kode_tracking) }}"
+                      enctype="multipart/form-data"
+                      class="flex flex-wrap gap-2 items-center">
+                    @csrf
+                    <input type="file" name="bukti_dp" accept="image/*" required class="flex-1 text-xs border rounded-lg p-2 bg-white">
+                    <button type="submit" x-bind:disabled="expired"
+                            class="px-4 py-2 bg-[#2F8F64] hover:bg-[#257451] disabled:bg-gray-300 text-white rounded-lg text-xs font-semibold">
+                        Kirim Screenshot Bukti
+                    </button>
+                </form>
+            @endif
         </div>
+
+        <!-- Tombol Batalkan Pembayaran (Keranjang Tetap Tersimpan) -->
+        <div class="pt-4 border-t flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p class="text-[11px] text-gray-500">
+                Salah pilih item atau metode bayar? Batalkan pembayaran ini dan keranjang Anda tetap tersimpan utuh.
+            </p>
+            <button type="button"
+                    @click="showCancelModal = true"
+                    x-bind:disabled="expired || cancelling"
+                    class="shrink-0 px-4 py-2 rounded-lg border border-red-300 text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-xs font-semibold">
+                Batalkan Pembayaran
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Batalkan Pembayaran -->
+    <div x-show="showCancelModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <h3 class="text-base font-bold text-[#333333]">Batalkan Pembayaran Ini?</h3>
+            <p class="text-xs text-gray-600 leading-relaxed">
+                QRIS untuk <strong>{{ $transaksi->nomor_invoice }}</strong> akan dibatalkan. Riwayat pesanan tetap tersimpan, dan <strong>isi keranjang Anda akan dikembalikan ke halaman utama</strong>.
+            </p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" @click="showCancelModal = false" class="px-4 py-2 rounded-lg bg-gray-100 text-xs font-semibold">
+                    Lanjut Bayar
+                </button>
+                <form method="POST" action="{{ route('lacak.batalkan', $transaksi->kode_tracking) }}" @submit="cancelling = true; stopPolling();">
+                    @csrf
+                    <button type="submit" x-bind:disabled="cancelling" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">
+                        <span x-text="cancelling ? 'Membatalkan...' : 'Ya, Batalkan & Kembali'"></span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
     @endif
 
-    @if(in_array($transaksi->status_pembayaran, ['dp_lunas', 'lunas'], true))
-        <div class="flex justify-end">
-            <a href="{{ route('lacak.berhasil', $transaksi->kode_tracking) }}"
-               class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1659A7] hover:bg-[#12488a] text-white rounded-xl text-xs font-semibold shadow-sm">
-                Lihat &amp; Cetak Struk Pembayaran
-            </a>
-        </div>
-    @endif
-
-    <!-- Rincian Keuangan & Jadwal Ambil -->
-    <div class="bg-white p-6 rounded-2xl shadow-sm space-y-4 text-sm">
-        <h2 class="font-semibold text-base border-b border-[#F2E9E0] pb-2">Ringkasan Pesanan & Pembayaran</h2>
+    <!-- Ringkasan Pesanan & Informasi Toko -->
+    <div class="bg-white p-6 rounded-2xl border shadow-sm space-y-4 text-sm">
+        <h2 class="font-semibold text-base border-b pb-2">Ringkasan Pesanan &amp; Info Pengambilan</h2>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
+                <span class="text-gray-500 block">Estimasi Siap / Jadwal Ambil</span>
+                <strong class="text-sm text-[#1659A7]" x-text="waktuAmbil || 'Akan dikonfirmasi oleh kasir via WA'"></strong>
+            </div>
+            <div>
                 <span class="text-gray-500 block">Metode Penerimaan</span>
-                <strong class="text-sm text-[#290F0A]">
-                    {{ ($transaksi->metode_pengiriman ?? 'ambil_toko') === 'diantar' ? 'Diantar Kurir' : 'Ambil Sendiri di Toko' }}
-                </strong>
-                @if(($transaksi->metode_pengiriman ?? 'ambil_toko') === 'diantar' && ($transaksi->alamat_pengiriman || $transaksi->pelanggan?->alamat))
-                    <span class="block text-gray-600 mt-0.5">{{ $transaksi->alamat_pengiriman ?? $transaksi->pelanggan->alamat }}</span>
-                @endif
+                <strong class="text-sm">{{ $transaksi->metode_pengiriman === 'diantar' ? 'Diantar Kurir' : 'Ambil Sendiri di Toko' }}</strong>
             </div>
-            <div>
-                <span class="text-gray-500 block">{{ ($transaksi->metode_pengiriman ?? 'ambil_toko') === 'diantar' ? 'Estimasi Siap / Antar' : 'Estimasi Siap / Jadwal Ambil' }}</span>
-                <strong class="text-sm text-[#6B3318]">
-                    {{ $transaksi->waktu_ambil ? $transaksi->waktu_ambil->format('d M Y, H:i').' WIB' : 'Menunggu konfirmasi kasir' }}
-                </strong>
+            <div class="sm:col-span-2 bg-gray-50 p-3 rounded-xl border text-gray-600">
+                <strong class="text-[#333333] block mb-0.5">Lokasi Toko:</strong>
+                {{ \App\Models\PengaturanToko::getValue('alamat_toko', '-') }}
+                ({{ \App\Models\PengaturanToko::getValue('kontak_toko', '-') }})
             </div>
-            <div>
-                <span class="text-gray-500 block">Status Pembayaran</span>
-                <strong class="text-sm uppercase {{ $transaksi->status_pembayaran === 'lunas' ? 'text-[#2F8F64]' : 'text-[#6B4EB5]' }}">
-                    {{ str_replace('_', ' ', $transaksi->status_pembayaran) }}
-                </strong>
-            </div>
-            @if($transaksi->info_operasional)
-                <div>
-                    <span class="text-gray-500 block">Info Toko / Kurir</span>
-                    <strong class="text-sm text-[#290F0A]">{{ $transaksi->info_operasional }}</strong>
-                </div>
-            @endif
-            @if($transaksi->catatan)
-                <div class="sm:col-span-2">
-                    <span class="text-gray-500 block">Catatan Pelanggan</span>
-                    <span>{{ $transaksi->catatan }}</span>
-                </div>
-            @endif
         </div>
 
-        <table class="w-full text-xs text-left border-t border-[#F2E9E0] pt-2">
+        <table class="w-full text-xs text-left border-t pt-2">
             <thead class="text-gray-500 uppercase bg-gray-50">
                 <tr>
                     <th class="py-2 px-3">Produk Roti</th>
@@ -284,7 +327,7 @@
                     <th class="py-2 px-3 text-right">Subtotal</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-[#F2E9E0]">
+            <tbody class="divide-y">
                 @foreach($transaksi->detailTransaksis as $item)
                     <tr>
                         <td class="py-2.5 px-3">
@@ -300,25 +343,178 @@
             </tbody>
         </table>
 
-        <div class="border-t border-[#F2E9E0] pt-3 space-y-1.5 text-sm">
+        <div class="border-t pt-3 space-y-1.5 text-sm">
             <div class="flex justify-between">
-                <span class="text-gray-500">Total Harga</span>
+                <span class="text-gray-500">Total Pesanan</span>
                 <span class="font-semibold">Rp {{ number_format((float) $transaksi->total_harga, 0, ',', '.') }}</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-gray-500">Nominal DP</span>
                 <span class="font-semibold text-[#2F8F64]">Rp {{ number_format((float) $transaksi->nominal_dp, 0, ',', '.') }}</span>
             </div>
-            <div class="flex justify-between text-base font-bold border-t border-[#F2E9E0] pt-2">
-                <span>Sisa Tagihan Saat Pengambilan</span>
-                <span class="text-[#6B3318]">Rp {{ number_format((float) $transaksi->sisa_tagihan, 0, ',', '.') }}</span>
+            <div class="flex justify-between text-base font-bold border-t pt-2">
+                <span>Sisa Tagihan Saat Serah Terima</span>
+                <span class="text-[#1659A7]">Rp {{ number_format((float) $transaksi->sisa_tagihan, 0, ',', '.') }}</span>
             </div>
         </div>
     </div>
 
     <div class="text-center">
-        <a href="{{ url('/') }}" class="text-xs text-[#6B3318] hover:underline">&larr; Kembali ke Katalog Toko Roti</a>
+        <a href="{{ url('/') }}" class="text-xs text-[#1659A7] hover:underline">&larr; Kembali ke Katalog Toko Roti</a>
     </div>
 </div>
+
+<script>
+function orderTracker(cfg) {
+    return {
+        statusPesanan: cfg.initialStatus,
+        statusPembayaran: cfg.initialPaymentStatus,
+        statusLabel: cfg.initialLabel,
+        isPaid: ['dp_lunas', 'lunas'].includes(cfg.initialPaymentStatus) && !['menunggu_dp', 'batal'].includes(cfg.initialStatus),
+        waktuAmbil: @js($transaksi->waktu_ambil?->format('d M Y, H:i') ? $transaksi->waktu_ambil->format('d M Y, H:i').' WIB' : ''),
+        berhasilUrl: cfg.berhasilUrl,
+        deadline: cfg.deadlineIso ? new Date(cfg.deadlineIso).getTime() : null,
+        sisaTeks: '05:00',
+        expired: false,
+        checking: false,
+        showSuccessModal: false,
+        showCancelModal: false,
+        cancelling: false,
+        paidMeta: { nominalDp: '', paidAt: '' },
+        toast: { show: false, type: 'info', message: '', timer: null },
+        pollingTimer: null,
+        countdownTimer: null,
+
+        init() {
+            if (this.statusPesanan === 'menunggu_dp' && this.deadline) {
+                this.startCountdown();
+            }
+
+            if (!['selesai', 'batal'].includes(this.statusPesanan)) {
+                this.startPolling();
+            }
+
+            // Optimasi Page Visibility API: jeda saat pindah ke aplikasi DANA, cek instan saat balik!
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    this.stopPolling();
+                } else if (!['selesai', 'batal'].includes(this.statusPesanan)) {
+                    this.cekStatus(this.statusPesanan === 'menunggu_dp');
+                    this.startPolling();
+                }
+            });
+        },
+
+        startCountdown() {
+            const tick = () => {
+                const diff = this.deadline - Date.now();
+                if (diff <= 0) {
+                    this.sisaTeks = '00:00';
+                    this.expired = true;
+                    clearInterval(this.countdownTimer);
+                    this.cekStatus(true);
+                    return;
+                }
+                const m = Math.floor(diff / 60000);
+                const s = Math.floor((diff % 60000) / 1000);
+                this.sisaTeks = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            };
+            tick();
+            this.countdownTimer = setInterval(tick, 1000);
+        },
+
+        startPolling() {
+            this.stopPolling();
+            // 3 detik saat menunggu DP, 10 detik saat memantau progres dapur/pengantaran
+            const intervalMs = this.statusPesanan === 'menunggu_dp' ? 3000 : 10000;
+            this.pollingTimer = setInterval(() => this.cekStatus(false), intervalMs);
+        },
+
+        stopPolling() {
+            if (this.pollingTimer) {
+                clearInterval(this.pollingTimer);
+                this.pollingTimer = null;
+            }
+        },
+
+        showToast(message, type = 'info') {
+            clearTimeout(this.toast.timer);
+            this.toast = { show: true, type, message, timer: setTimeout(() => { this.toast.show = false; }, 5000) };
+        },
+
+        async cekStatus(force = false) {
+            if (this.checking) return;
+            this.checking = true;
+
+            try {
+                const url = `${cfg.cekStatusUrl}?force=${force ? 1 : 0}&_t=${Date.now()}`;
+                const res = await fetch(url, {
+                    method: 'GET',
+                    cache: 'no-store',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+
+                if (!res.ok) {
+                    if (force) this.showToast('Koneksi sibuk, silakan coba tekan lagi dalam 2 detik.', 'warning');
+                    return;
+                }
+
+                const data = await res.json();
+                const statusSebelumnya = this.statusPesanan;
+                const sebelumnyaBelumBayar = !this.isPaid;
+
+                this.statusPesanan = data.status_pesanan;
+                this.statusPembayaran = data.status_pembayaran;
+                this.statusLabel = data.status_label;
+                if (data.waktu_ambil_formatted) this.waktuAmbil = data.waktu_ambil_formatted;
+
+                // KONDISI 1: Pembayaran BARU SAJA TERVERIFIKASI SUKSES -> Tampilkan Floating Modal Sukses di halaman ini!
+                if (sebelumnyaBelumBayar && data.is_paid) {
+                    this.isPaid = true;
+                    this.paidMeta = {
+                        nominalDp: data.nominal_dp_formatted,
+                        paidAt: data.dp_paid_at_formatted
+                    };
+                    this.showCancelModal = false;
+                    this.showSuccessModal = true;
+                    clearInterval(this.countdownTimer);
+                    this.startPolling(); // Turunkan ritme ke 10 detik untuk pantau status dapur
+                    return;
+                }
+
+                // KONDISI 2: Pesanan dibatalkan / kedaluwarsa
+                if (data.is_cancelled && statusSebelumnya !== 'batal') {
+                    this.stopPolling();
+                    this.showToast('Pesanan telah dibatalkan / melewati batas waktu bayar.', 'warning');
+                    setTimeout(() => window.location.reload(), 1500);
+                    return;
+                }
+
+                // KONDISI 3: Perubahan status dapur / pengantaran oleh Kasir (Baking / Ready / Diantar / Selesai)
+                if (statusSebelumnya !== data.status_pesanan) {
+                    this.showToast(`Status pesanan diperbarui: ${data.status_label}`, 'success');
+                    if (data.status_pesanan === 'selesai') this.stopPolling();
+                    return;
+                }
+
+                // KONDISI 4: Klik manual saat masih pending -> beri umpan balik jelas lewat Toast
+                if (force && data.feedback_message) {
+                    this.showToast(data.feedback_message, 'warning');
+                }
+            } catch (e) {
+                if (force) this.showToast('Gagal terhubung ke server. Periksa koneksi internet Anda.', 'warning');
+            } finally {
+                this.checking = false;
+            }
+        },
+
+        tutupModalSukses() {
+            this.showSuccessModal = false;
+            // Muat ulang ringan agar seluruh tampilan Blade (detail pembayaran, tombol struk) 100% sinkron
+            window.location.reload();
+        }
+    };
+}
+</script>
 </body>
 </html>
