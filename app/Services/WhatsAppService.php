@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
+use Throwable;
 
 class WhatsAppService
 {
@@ -25,39 +26,54 @@ class WhatsAppService
     }
 
     /**
-     * Kirim pesan teks melalui Meta WhatsApp Cloud API.
+     * Kirim pesan teks melalui Fonnte WhatsApp API.
      */
     public function sendTextMessage(string $to, string $message): array
     {
         $normalized = self::normalizePhone($to);
 
-        // Mode simulasi lokal bila kredensial Meta belum diisi
         if (config('services.whatsapp.mock')) {
             return [
                 'success' => true,
-                'response' => json_encode([
-                    'mode' => 'mock',
-                    'to' => $normalized,
-                    'status' => 'accepted',
-                ]),
+                'response' => json_encode(['mode' => 'mock', 'to' => $normalized]),
             ];
         }
 
-        $url = rtrim(config('services.whatsapp.api_url'), '/').'/'
-            .config('services.whatsapp.phone_number_id').'/messages';
+        $token = (string) config('services.whatsapp.fonnte_token');
+        $url = (string) config('services.whatsapp.fonnte_url', 'https://api.fonnte.com/send');
 
-        $response = Http::withToken(config('services.whatsapp.token'))
-            ->timeout(15)
-            ->post($url, [
-                'messaging_product' => 'whatsapp',
-                'to' => $normalized,
-                'type' => 'text',
-                'text' => ['body' => $message],
-            ]);
+        if (empty($token)) {
+            return [
+                'success' => false,
+                'response' => 'Konfigurasi WHATSAPP_FONNTE_TOKEN belum diisi di .env.',
+            ];
+        }
 
-        return [
-            'success' => $response->successful(),
-            'response' => $response->body(),
-        ];
+        try {
+            // Fonnte wajib menerima token langsung di header Authorization tanpa prefix "Bearer"
+            $response = Http::withHeaders([
+                'Authorization' => $token,
+            ])
+                ->acceptJson()
+                ->timeout(15)
+                ->post($url, [
+                    'target' => $normalized,
+                    'message' => $message,
+                    'countryCode' => '62',
+                ]);
+
+            $json = $response->json();
+            $isSuccess = $response->successful() && (bool) data_get($json, 'status', false);
+
+            return [
+                'success' => $isSuccess,
+                'response' => $response->body(),
+            ];
+        } catch (Throwable $e) {
+            return [
+                'success' => false,
+                'response' => 'Koneksi ke Fonnte API gagal: '.$e->getMessage(),
+            ];
+        }
     }
 }

@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\LaporanController;
 use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\ProdukRotiController;
 use App\Http\Controllers\Admin\StokHarianController;
+use App\Http\Controllers\Api\WebhookWhatsAppController;
 use App\Http\Controllers\Kasir\DashboardController as KasirDashboardController;
 use App\Http\Controllers\Operasional\PosController;
 use App\Http\Controllers\Operasional\TransaksiController as OperasionalTransaksiController;
@@ -20,6 +21,7 @@ Route::get('/', [PublicOrderController::class, 'index'])->name('home');
 Route::get('/pesanan/katalog', [PublicOrderController::class, 'catalog'])->name('public.catalog');
 Route::post('/pesanan/checkout', [PublicOrderController::class, 'checkout'])->name('public.checkout');
 Route::get('/pesanan/status', [PublicOrderController::class, 'status'])->name('public.order.status');
+Route::post('/webhook/whatsapp', [WebhookWhatsAppController::class, 'receive']);
 
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/dashboard', function (Request $request) {

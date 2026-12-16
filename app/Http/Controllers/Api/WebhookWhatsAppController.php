@@ -9,47 +9,43 @@ use Illuminate\Http\Request;
 
 class WebhookWhatsAppController extends Controller
 {
-    // Verifikasi GET dari Meta Cloud API
-    public function verify(Request $request)
-    {
-        $mode = $request->query('hub_mode', $request->query('hub.mode'));
-        $token = $request->query('hub_verify_token', $request->query('hub.verify_token'));
-        $challenge = $request->query('hub_challenge', $request->query('hub.challenge'));
-
-        if ($mode === 'subscribe' && $token === config('services.whatsapp.verify_token')) {
-            return response($challenge, 200)->header('Content-Type', 'text/plain');
-        }
-
-        return response()->json(['message' => 'Token verifikasi tidak valid.'], 403);
-    }
-
-    // Menerima balasan/event POST dari WhatsApp Gateway (REQ-4.7)
     public function receive(Request $request)
     {
-        $verifyHeader = $request->header('X-Webhook-Token');
-        $expectedToken = config('services.whatsapp.verify_token');
+        // 1. Validasi token rahasia dari query URL (?token=...)
+        $expectedToken = (string) config('services.whatsapp.verify_token');
+        $incomingToken = (string) $request->query('token', '');
 
-        if (! $verifyHeader || ! hash_equals($expectedToken, $verifyHeader)) {
-            return response()->json(['message' => 'Signature/token webhook tidak valid.'], 403);
+        if (empty($expectedToken) || ! hash_equals($expectedToken, $incomingToken)) {
+            return response()->json(['message' => 'Token webhook tidak valid.'], 403);
         }
 
+        // Ambil payload JSON secara aman (baik dengan header JSON maupun raw body)
         $payload = $request->all();
+        if (empty($payload)) {
+            $payload = json_decode($request->getContent(), true) ?? [];
+        }
 
-        // Mendukung format Meta Cloud API maupun format uji sederhana
-        $from = data_get($payload, 'entry.0.changes.0.value.messages.0.from')
-            ?? data_get($payload, 'from');
-        $body = data_get($payload, 'entry.0.changes.0.value.messages.0.text.body')
-            ?? data_get($payload, 'message');
+        // 2. Validasi nomor device toko (jika diatur di .env)
+        $expectedDevice = WhatsAppService::normalizePhone((string) config('services.whatsapp.device_number', ''));
+        $incomingDevice = WhatsAppService::normalizePhone((string) data_get($payload, 'device', ''));
 
-        if (! $from || ! $body) {
-            return response()->json(['message' => 'Payload diabaikan (bukan pesan teks).'], 200);
+        if ($expectedDevice !== '' && $incomingDevice !== '' && $expectedDevice !== $incomingDevice) {
+            return response()->json(['message' => 'Device pengirim tidak dikenali.'], 403);
+        }
+
+        $sender = data_get($payload, 'sender');
+        $message = data_get($payload, 'message');
+
+        // Abaikan event non-pesan (misal ping atau update status koneksi)
+        if (empty($sender) || $message === null || $message === '') {
+            return response()->json(['status' => 'ignored'], 200);
         }
 
         WhatsappLog::create([
             'transaksi_id' => null,
-            'tujuan_nomor' => WhatsAppService::normalizePhone((string) $from),
+            'tujuan_nomor' => WhatsAppService::normalizePhone((string) $sender),
             'jenis_pesan' => 'webhook_masuk',
-            'isi_pesan' => (string) $body,
+            'isi_pesan' => (string) $message,
             'status_kirim' => 'terkirim',
             'jumlah_percobaan' => 1,
             'response_gateway' => json_encode($payload),

@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
+        $middleware->validateCsrfTokens(except: [
+            'webhook/whatsapp',
+        ]);
         $middleware->alias([
             'role' => EnsureUserRole::class,
             'active' => EnsureUserIsActive::class,

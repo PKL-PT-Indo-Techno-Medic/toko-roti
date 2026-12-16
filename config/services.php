@@ -14,12 +14,12 @@ return [
     |
     */
     'whatsapp' => [
-    'mock' => env('WHATSAPP_MOCK', true),
-    'api_url' => env('WHATSAPP_API_URL', 'https://graph.facebook.com/v21.0'),
-    'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
-    'token' => env('WHATSAPP_ACCESS_TOKEN'),
-    'verify_token' => env('WHATSAPP_VERIFY_TOKEN', 'rahasia_webhook_toko_roti'),
-    'owner_number' => env('WHATSAPP_OWNER_NUMBER', '6281234567890'),
+        'mock' => env('WHATSAPP_MOCK', false),
+        'fonnte_url' => env('WHATSAPP_FONNTE_URL', 'https://api.fonnte.com/send'),
+        'fonnte_token' => env('WHATSAPP_FONNTE_TOKEN'),
+        'device_number' => env('WHATSAPP_DEVICE_NUMBER'),
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+        'owner_number' => env('WHATSAPP_OWNER_NUMBER'),
     ],
 
     'postmark' => [
