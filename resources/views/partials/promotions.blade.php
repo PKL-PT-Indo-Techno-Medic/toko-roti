@@ -1,11 +1,12 @@
 <section
     id="promo"
-    class="scroll-mt-[76px] bg-white px-5 md:px-10 xl:px-[100px] py-[56px] md:py-[72px]"
+    class="scroll-mt-[76px] bg-white px-5 md:px-10 xl:px-[100px] py-[56px] md:py-[72px] overflow-hidden"
 >
     <div class="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-3 gap-[24px] items-stretch">
         <template x-for="promo in promosi" :key="promo.id">
             <article
-                class="relative rounded-[12px] p-[22px] min-h-[240px] flex items-start justify-between gap-[14px] overflow-hidden transition-transform duration-200 hover:-translate-y-1"
+                data-promo-card
+                class="relative rounded-[12px] p-[22px] min-h-[240px] flex items-start justify-between gap-[14px] overflow-hidden transition-transform duration-200 hover:-translate-y-1 will-change-transform"
                 :class="promo.variant === 'espresso' ? 'bg-[#421b11] text-[#fff3e7]' : 'bg-[#f2d2b6] text-black'"
             >
                 <div class="relative z-10 flex-1 min-w-0 flex flex-col gap-[10px] pr-2">

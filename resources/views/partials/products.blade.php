@@ -239,9 +239,21 @@
                 <button
                     type="button"
                     @click="openCartDrawer()"
-                    class="min-h-[36px] px-3.5 rounded-full border border-[#421b11]/25 text-[#421b11] hover:bg-[#421b11] hover:text-white font-medium transition-colors cursor-pointer"
+                    :aria-label="'Buka keranjang belanja, ' + cartTotalItems + ' item'"
+                    title="Buka Keranjang Belanja"
+                    class="relative min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full border border-[#421b11]/20 text-[#421b11] hover:bg-[#421b11] hover:text-white transition-colors cursor-pointer"
                 >
-                    Buka Keranjang (<span x-text="cartTotalItems">0</span>)
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="9" cy="20" r="1.5"/>
+                        <circle cx="18" cy="20" r="1.5"/>
+                        <path d="M2.5 3.5h2.4l2.2 11.2a1.5 1.5 0 0 0 1.5 1.2h9.8a1.5 1.5 0 0 0 1.45-1.15L21.5 7.5H6.2"/>
+                    </svg>
+                    <span
+                        x-show="cartTotalItems > 0"
+                        x-cloak
+                        x-text="cartTotalItems"
+                        class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#f85322] text-white text-[11px] leading-none font-bold inline-flex items-center justify-center tabular-nums shadow-sm ring-2 ring-white"
+                    ></span>
                 </button>
             </div>
         </div>

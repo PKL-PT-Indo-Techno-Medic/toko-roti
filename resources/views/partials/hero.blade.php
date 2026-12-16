@@ -42,18 +42,18 @@
 
     <div
         data-hero-parallax="croissant"
-        class="hidden md:block pointer-events-none select-none absolute bottom-[26px] lg:bottom-[28px] left-1/2 w-[320px] lg:w-[450px] h-[343px] lg:h-[482px] hero-croissant-pose z-[5] will-change-transform"
+        class="hidden md:block pointer-events-none select-none absolute bottom-[44px] lg:bottom-[58px] left-1/2 w-[350px] lg:w-[500px] h-[255px] lg:h-[364px] hero-croissant-pose z-[5] will-change-transform"
     >
         <picture class="w-full h-full block">
-            <source srcset="/assets/figma/hero-croissant.webp?v=2" type="image/webp">
+            <source srcset="/assets/figma/hero-croissant.webp?v=4" type="image/webp">
             <img
-                src="/assets/figma/hero-croissant.png?v=2"
+                src="/assets/figma/hero-croissant.png?v=4"
                 alt="Tumpukan croissant mentega keemasan panggang segar Toko Roti Makmur Sejahtera Abadi"
-                width="460"
-                height="493"
+                width="960"
+                height="699"
                 fetchpriority="high"
                 decoding="sync"
-                class="w-full h-full object-contain"
+                class="w-full h-full object-contain drop-shadow-[0_18px_28px_rgba(20,7,3,0.45)]"
             >
         </picture>
     </div>
@@ -82,14 +82,14 @@
         </div>
 
         <!-- Mobile Croissant Showcase (keeps mobile balanced without overlapping text) -->
-        <div class="md:hidden relative mx-auto my-6 w-[280px] h-[300px] flex items-center justify-center">
+        <div class="md:hidden relative mx-auto my-6 w-[290px] h-[211px] flex items-center justify-center">
             <picture class="w-full h-full block">
-                <source srcset="/assets/figma/hero-croissant.webp?v=2" type="image/webp">
+                <source srcset="/assets/figma/hero-croissant.webp?v=4" type="image/webp">
                 <img
-                    src="/assets/figma/hero-croissant.png?v=2"
+                    src="/assets/figma/hero-croissant.png?v=4"
                     alt="Croissant panggang segar Toko Roti Makmur Sejahtera Abadi"
-                    width="460"
-                    height="493"
+                    width="960"
+                    height="699"
                     fetchpriority="high"
                     decoding="sync"
                     class="w-full h-full object-contain drop-shadow-[0_18px_28px_rgba(20,7,3,0.45)]"
@@ -127,7 +127,6 @@
                         {{ $bakery['hero']['ulasan_kutipan'] ?? '"Roti dan kuenya selalu hangat setiap kali saya pesan! Tempat terbaik untuk camilan sore maupun pesanan acara spesial."' }}
                     </blockquote>
                     <div class="flex items-center gap-[15px]">
-                        <span class="w-[28px] h-px bg-[#fff3e7] inline-block" aria-hidden="true"></span>
                         <span class="type-label-small text-[#fff47b]">
                             {{ $bakery['hero']['ulasan_penulis'] ?? 'Daniel K.' }}
                         </span>

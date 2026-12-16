@@ -29,7 +29,12 @@ function rebuildMatchMedia() {
     const heroShadow = document.querySelector('[data-hero-parallax="shadow"]');
 
     const promoEl = document.querySelector('#promo');
+    const promoCards = document.querySelectorAll('[data-promo-card]');
     const promoMedia = document.querySelectorAll('[data-promo-media]');
+    const catalogEl = document.querySelector('#katalog');
+    const catalogHeading = catalogEl?.querySelector('h2');
+    const testimonialEl = document.querySelector('#testimoni');
+    const testimonialHeading = testimonialEl?.querySelector('h2');
     const ctaEl = document.querySelector('#pemesanan');
     const ctaContent = document.querySelector('[data-cta-parallax="content"]');
     const ctaPastries = document.querySelector('[data-cta-parallax="pastries"]');
@@ -69,8 +74,8 @@ function rebuildMatchMedia() {
                 heroFloat,
                 { y: 0, rotation: 0 },
                 {
-                    y: () => heroEl.offsetHeight * 0.42,
-                    rotation: (idx) => (idx % 2 === 0 ? -16 : 16),
+                    y: -110,
+                    rotation: (idx) => (idx % 2 === 0 ? -14 : 14),
                     ease: 'none',
                     scrollTrigger: {
                         trigger: heroEl,
@@ -88,8 +93,8 @@ function rebuildMatchMedia() {
                 heroCroissant,
                 { y: 0, scale: 1 },
                 {
-                    y: -78,
-                    scale: 1.05,
+                    y: -48,
+                    scale: 1.03,
                     ease: 'none',
                     scrollTrigger: {
                         trigger: heroEl,
@@ -122,16 +127,71 @@ function rebuildMatchMedia() {
             );
         }
 
-        // Parallax kedalaman visual kartu Promo (#promo)
-        if (promoEl && promoMedia.length > 0) {
+        // Parallax heading Katalog & Testimoni
+        if (catalogEl && catalogHeading) {
             gsap.fromTo(
-                promoMedia,
-                { y: 20 },
+                catalogHeading,
+                { y: 24 },
                 {
-                    y: -20,
+                    y: -14,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: catalogEl,
+                        start: 'top bottom',
+                        end: 'bottom top',
+                        scrub: true,
+                        invalidateOnRefresh: true,
+                    },
+                }
+            );
+        }
+
+        // Parallax kartu & visual Promo (#promo)
+        if (promoEl && promoCards.length > 0) {
+            gsap.fromTo(
+                promoCards,
+                { y: (idx) => (idx === 1 ? 42 : 20) },
+                {
+                    y: (idx) => (idx === 1 ? -24 : -10),
                     ease: 'none',
                     scrollTrigger: {
                         trigger: promoEl,
+                        start: 'top bottom',
+                        end: 'bottom top',
+                        scrub: true,
+                        invalidateOnRefresh: true,
+                    },
+                }
+            );
+        }
+
+        if (promoEl && promoMedia.length > 0) {
+            gsap.fromTo(
+                promoMedia,
+                { y: 28 },
+                {
+                    y: -28,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: promoEl,
+                        start: 'top bottom',
+                        end: 'bottom top',
+                        scrub: true,
+                        invalidateOnRefresh: true,
+                    },
+                }
+            );
+        }
+
+        if (testimonialEl && testimonialHeading) {
+            gsap.fromTo(
+                testimonialHeading,
+                { y: 22 },
+                {
+                    y: -12,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: testimonialEl,
                         start: 'top bottom',
                         end: 'bottom top',
                         scrub: true,
@@ -145,9 +205,9 @@ function rebuildMatchMedia() {
         if (ctaEl && ctaContent) {
             gsap.fromTo(
                 ctaContent,
-                { y: -14 },
+                { y: -22 },
                 {
-                    y: 12,
+                    y: 14,
                     ease: 'none',
                     scrollTrigger: {
                         trigger: ctaEl,
@@ -163,7 +223,7 @@ function rebuildMatchMedia() {
         if (ctaEl && ctaPastries) {
             gsap.fromTo(
                 ctaPastries,
-                { y: 36, scale: 1.04 },
+                { y: 54, scale: 1.06 },
                 {
                     y: 0,
                     scale: 1,
@@ -250,7 +310,10 @@ function rebuildMatchMedia() {
         if (heroFloat.length > 0) gsap.set(heroFloat, { clearProps: 'transform' });
         if (heroCroissant) gsap.set(heroCroissant, { clearProps: 'transform' });
         if (heroShadow) gsap.set(heroShadow, { clearProps: 'transform,opacity' });
+        if (catalogHeading) gsap.set(catalogHeading, { clearProps: 'transform' });
+        if (promoCards.length > 0) gsap.set(promoCards, { clearProps: 'transform' });
         if (promoMedia.length > 0) gsap.set(promoMedia, { clearProps: 'transform' });
+        if (testimonialHeading) gsap.set(testimonialHeading, { clearProps: 'transform' });
         if (ctaContent) gsap.set(ctaContent, { clearProps: 'transform' });
         if (ctaPastries) gsap.set(ctaPastries, { clearProps: 'transform' });
         if (catalogTrack) gsap.set(catalogTrack, { clearProps: 'transform' });
@@ -480,7 +543,60 @@ export function initScrollEffects(options = {}) {
 
     activeGlideControllers = glideControllers;
 
+    // Interactive cursor depth parallax on hero croissant & side icons (desktop only, no scroll collision)
+    const heroSection = document.querySelector('[data-hero-section]');
+    const heroFloatImgs = Array.from(document.querySelectorAll('[data-hero-parallax="float"] img'));
+    const heroCroissantPic = document.querySelector('[data-hero-parallax="croissant"] picture');
+    let heroCleanupMouse = () => {};
+    if (heroSection && !prefersReducedMotion() && (heroFloatImgs.length > 0 || heroCroissantPic)) {
+        const floatQuick = heroFloatImgs.map((el) => ({
+            x: gsap.quickTo(el, 'x', { duration: 0.65, ease: 'power3.out' }),
+            y: gsap.quickTo(el, 'y', { duration: 0.65, ease: 'power3.out' }),
+        }));
+        const croissantQuick = heroCroissantPic
+            ? {
+                  x: gsap.quickTo(heroCroissantPic, 'x', { duration: 0.7, ease: 'power3.out' }),
+                  y: gsap.quickTo(heroCroissantPic, 'y', { duration: 0.7, ease: 'power3.out' }),
+              }
+            : null;
+
+        const onHeroMove = (e) => {
+            if (window.innerWidth < 768) return;
+            const rect = heroSection.getBoundingClientRect();
+            const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+            const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+            floatQuick.forEach((q, idx) => {
+                const factor = idx % 2 === 0 ? -24 : 24;
+                q.x(nx * factor);
+                q.y(ny * 18);
+            });
+            if (croissantQuick) {
+                croissantQuick.x(nx * 18);
+                croissantQuick.y(ny * 12);
+            }
+        };
+
+        const onHeroLeave = () => {
+            floatQuick.forEach((q) => {
+                q.x(0);
+                q.y(0);
+            });
+            if (croissantQuick) {
+                croissantQuick.x(0);
+                croissantQuick.y(0);
+            }
+        };
+
+        heroSection.addEventListener('pointermove', onHeroMove);
+        heroSection.addEventListener('pointerleave', onHeroLeave);
+        heroCleanupMouse = () => {
+            heroSection.removeEventListener('pointermove', onHeroMove);
+            heroSection.removeEventListener('pointerleave', onHeroLeave);
+        };
+    }
+
     return () => {
+        heroCleanupMouse();
         cleanupCatalogDrag();
         cleanupTestimonialDrag();
         if (refreshRaf !== null) {
