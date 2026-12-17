@@ -634,7 +634,10 @@ export function scrollCatalogByStep(direction = 1) {
     const track = document.querySelector('[data-catalog-track]');
     if (!viewport || !track) return;
 
-    const cardStep = 423; // 394px card + 29px gap
+    const firstCard = track.querySelector('article');
+    const trackStyle = window.getComputedStyle(track);
+    const gap = parseFloat(trackStyle.columnGap || trackStyle.gap || '29') || 29;
+    const cardStep = firstCard ? Math.round(firstCard.getBoundingClientRect().width + gap) : 423;
     const maxDist = Math.max(0, track.scrollWidth - viewport.clientWidth);
 
     if (activeCatalogTrigger && maxDist > 8) {

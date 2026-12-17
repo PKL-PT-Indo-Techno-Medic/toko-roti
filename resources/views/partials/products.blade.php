@@ -29,7 +29,7 @@
 
             <div class="flex items-center gap-3 w-full sm:w-auto justify-center">
                 <!-- Search Input (TAMBAHAN SKPL F.17) -->
-                <div class="relative flex-1 sm:w-[210px]">
+                <div class="relative flex-1 sm:w-[240px]">
                     <label for="catalog-search" class="sr-only">Cari produk roti atau kue</label>
                     <input
                         id="catalog-search"
@@ -52,26 +52,6 @@
                         class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[#545454] hover:text-black cursor-pointer"
                     >
                         &times;
-                    </button>
-                </div>
-
-                <!-- Pagination / Horizontal Scroll Controls -->
-                <div class="flex items-center gap-[6px] shrink-0">
-                    <button
-                        type="button"
-                        @click="slideCatalog(-1)"
-                        aria-label="Geser katalog ke produk sebelumnya"
-                        class="size-[44px] rounded-full inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
-                    >
-                        <img src="/images/produk/arrow-prev.svg" alt="" width="44" height="44" class="w-[44px] h-[44px]">
-                    </button>
-                    <button
-                        type="button"
-                        @click="slideCatalog(1)"
-                        aria-label="Geser katalog ke produk berikutnya"
-                        class="size-[44px] rounded-full inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
-                    >
-                        <img src="/images/produk/arrow-next.svg" alt="" width="44" height="44" class="w-[44px] h-[44px]">
                     </button>
                 </div>
             </div>
@@ -132,12 +112,33 @@
             </button>
         </div>
 
-        <!-- Horizontal Scroll Track (Smooth horizontal drag, swipe, or arrow scroll on all viewports) -->
+        <!-- Horizontal Scroll Track with Left/Right Side Navigation Buttons -->
         <div
             x-show="!catalogLoading && !catalogError && filteredProducts.length > 0"
-            data-catalog-viewport
-            class="mt-[36px] md:mt-[44px] overflow-x-auto no-scrollbar overscroll-x-contain pb-2 select-none cursor-grab active:cursor-grabbing"
+            class="relative mt-[36px] md:mt-[44px]"
         >
+            <button
+                type="button"
+                @click="slideCatalog(-1)"
+                aria-label="Geser katalog ke produk sebelumnya"
+                class="absolute left-1 sm:-left-4 md:-left-5 xl:-left-4 min-[1400px]:-left-14 top-[206px] -translate-y-1/2 z-20 size-[44px] rounded-full inline-flex items-center justify-center shadow-sm hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+            >
+                <img src="/images/produk/arrow-prev.svg" alt="" width="44" height="44" class="w-[44px] h-[44px]">
+            </button>
+
+            <button
+                type="button"
+                @click="slideCatalog(1)"
+                aria-label="Geser katalog ke produk berikutnya"
+                class="absolute right-1 sm:-right-4 md:-right-5 xl:-right-4 min-[1400px]:-right-14 top-[206px] -translate-y-1/2 z-20 size-[44px] rounded-full inline-flex items-center justify-center shadow-sm hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+            >
+                <img src="/images/produk/arrow-next.svg" alt="" width="44" height="44" class="w-[44px] h-[44px]">
+            </button>
+
+            <div
+                data-catalog-viewport
+                class="overflow-x-auto no-scrollbar overscroll-x-contain pb-2 select-none cursor-grab active:cursor-grabbing"
+            >
             <div data-catalog-track class="flex flex-nowrap gap-[20px] lg:gap-[29px] items-start w-max">
                 <template x-for="product in filteredProducts" :key="product.id">
                     <article
@@ -230,6 +231,7 @@
                         </div>
                     </article>
                 </template>
+            </div>
             </div>
         </div>
 
