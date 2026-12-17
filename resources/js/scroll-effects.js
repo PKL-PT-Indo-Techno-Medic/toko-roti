@@ -379,7 +379,7 @@ export function initScrollEffects(options = {}) {
     const glideControllers = new WeakMap();
     const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const attachHorizontalDragAndWheel = (viewport) => {
+    const attachHorizontalDragAndWheel = (viewport, { autoMarquee = false } = {}) => {
         if (!viewport) return () => {};
         let dragStartX = null;
         let dragStartScrollLeft = 0;
@@ -390,6 +390,32 @@ export function initScrollEffects(options = {}) {
         let targetScroll = viewport.scrollLeft;
         let currentScroll = viewport.scrollLeft;
         let rafId = null;
+
+        // Auto-scrolling marquee state
+        let marqueeRafId = null;
+        let marqueePos = viewport.scrollLeft;
+        let marqueeLastTime = 0;
+        let isHovered = false;
+        let isFocused = false;
+        let isInView = true;
+        let touchPauseTimer = null;
+        let isTouching = false;
+
+        const getLoopSpan = () => {
+            if (!autoMarquee) return 0;
+            const firstCard = viewport.querySelector('[data-testimonial-primary-start]');
+            const cloneCard = viewport.querySelector('[data-testimonial-clone-start]');
+            if (!firstCard || !cloneCard) return 0;
+            return Math.max(0, cloneCard.offsetLeft - firstCard.offsetLeft);
+        };
+
+        const wrapMarqueeValue = (val) => {
+            const span = getLoopSpan();
+            if (span <= 0) return val;
+            let wrapped = val % span;
+            if (wrapped < 0) wrapped += span;
+            return wrapped;
+        };
 
         const clampScroll = (val) => {
             const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
@@ -408,6 +434,7 @@ export function initScrollEffects(options = {}) {
                 stopGlide();
                 viewport.scrollLeft = clampScroll(targetScroll);
                 currentScroll = viewport.scrollLeft;
+                marqueePos = currentScroll;
                 return;
             }
             if (rafId !== null) return;
@@ -416,13 +443,16 @@ export function initScrollEffects(options = {}) {
                 targetScroll = clampedTarget;
                 const diff = clampedTarget - currentScroll;
                 if (Math.abs(diff) < 0.45) {
-                    currentScroll = clampedTarget;
-                    viewport.scrollLeft = clampedTarget;
+                    const finalPos = autoMarquee ? wrapMarqueeValue(clampedTarget) : clampedTarget;
+                    currentScroll = finalPos;
+                    viewport.scrollLeft = finalPos;
+                    marqueePos = finalPos;
                     rafId = null;
                     return;
                 }
                 currentScroll += diff * 0.16;
                 viewport.scrollLeft = currentScroll;
+                marqueePos = currentScroll;
                 rafId = requestAnimationFrame(step);
             };
             rafId = requestAnimationFrame(step);
@@ -438,6 +468,55 @@ export function initScrollEffects(options = {}) {
                 startGlide();
             },
         });
+
+        const stopMarquee = () => {
+            if (marqueeRafId !== null) {
+                cancelAnimationFrame(marqueeRafId);
+                marqueeRafId = null;
+            }
+            marqueeLastTime = 0;
+        };
+
+        const tickMarquee = (now) => {
+            marqueeRafId = null;
+            if (!autoMarquee || prefersReducedMotion() || !isInView || document.hidden) {
+                marqueeLastTime = 0;
+                return;
+            }
+
+            const shouldPause = isHovered || isFocused || isTouching || dragStartX !== null || rafId !== null;
+            if (shouldPause) {
+                marqueeLastTime = now;
+                marqueePos = viewport.scrollLeft;
+                marqueeRafId = requestAnimationFrame(tickMarquee);
+                return;
+            }
+
+            const span = getLoopSpan();
+            if (span > 0) {
+                if (marqueeLastTime === 0) {
+                    marqueeLastTime = now;
+                    marqueePos = viewport.scrollLeft;
+                }
+                const dt = Math.min(0.05, Math.max(0, (now - marqueeLastTime) / 1000));
+                marqueeLastTime = now;
+                marqueePos = wrapMarqueeValue(marqueePos + 42 * dt);
+                viewport.scrollLeft = marqueePos;
+            } else {
+                marqueeLastTime = now;
+            }
+
+            marqueeRafId = requestAnimationFrame(tickMarquee);
+        };
+
+        const ensureMarqueeRunning = () => {
+            if (!autoMarquee || prefersReducedMotion() || !isInView || document.hidden) return;
+            if (marqueeRafId === null) {
+                marqueeLastTime = 0;
+                marqueePos = viewport.scrollLeft;
+                marqueeRafId = requestAnimationFrame(tickMarquee);
+            }
+        };
 
         const onPointerDown = (e) => {
             if (e.pointerType === 'touch' || e.button !== 0) return;
@@ -465,10 +544,12 @@ export function initScrollEffects(options = {}) {
                 didDrag = true;
             }
             if (didDrag) {
-                const next = clampScroll(dragStartScrollLeft + dx);
+                const rawNext = dragStartScrollLeft + dx;
+                const next = autoMarquee ? wrapMarqueeValue(rawNext) : clampScroll(rawNext);
                 viewport.scrollLeft = next;
                 currentScroll = next;
                 targetScroll = next;
+                marqueePos = next;
             }
         };
 
@@ -480,6 +561,8 @@ export function initScrollEffects(options = {}) {
                 currentScroll = viewport.scrollLeft;
                 targetScroll = clampScroll(currentScroll + velocity * 260);
                 startGlide();
+            } else {
+                marqueePos = viewport.scrollLeft;
             }
             if (didDrag) {
                 setTimeout(() => {
@@ -517,6 +600,52 @@ export function initScrollEffects(options = {}) {
             startGlide();
         };
 
+        const onMouseEnter = () => { isHovered = true; };
+        const onMouseLeave = () => { isHovered = false; };
+        const onFocusIn = () => { isFocused = true; };
+        const onFocusOut = () => { isFocused = false; };
+        const onTouchStart = () => {
+            isTouching = true;
+            if (touchPauseTimer) clearTimeout(touchPauseTimer);
+        };
+        const onTouchEnd = () => {
+            if (touchPauseTimer) clearTimeout(touchPauseTimer);
+            touchPauseTimer = setTimeout(() => {
+                isTouching = false;
+                marqueePos = viewport.scrollLeft;
+            }, 1400);
+        };
+        const onVisibilityChange = () => {
+            if (document.hidden) {
+                stopMarquee();
+            } else {
+                ensureMarqueeRunning();
+            }
+        };
+
+        let intersectionObs = null;
+        if (autoMarquee) {
+            if (typeof IntersectionObserver !== 'undefined') {
+                intersectionObs = new IntersectionObserver(
+                    (entries) => {
+                        isInView = Boolean(entries[0]?.isIntersecting);
+                        if (isInView) ensureMarqueeRunning();
+                        else stopMarquee();
+                    },
+                    { threshold: 0.05 }
+                );
+                intersectionObs.observe(viewport);
+            }
+            viewport.addEventListener('mouseenter', onMouseEnter);
+            viewport.addEventListener('mouseleave', onMouseLeave);
+            viewport.addEventListener('focusin', onFocusIn);
+            viewport.addEventListener('focusout', onFocusOut);
+            viewport.addEventListener('touchstart', onTouchStart, { passive: true });
+            viewport.addEventListener('touchend', onTouchEnd, { passive: true });
+            document.addEventListener('visibilitychange', onVisibilityChange);
+            ensureMarqueeRunning();
+        }
+
         viewport.addEventListener('pointerdown', onPointerDown);
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerUp);
@@ -527,7 +656,19 @@ export function initScrollEffects(options = {}) {
 
         return () => {
             stopGlide();
+            stopMarquee();
+            if (touchPauseTimer) clearTimeout(touchPauseTimer);
+            if (intersectionObs) intersectionObs.disconnect();
             glideControllers.delete(viewport);
+            if (autoMarquee) {
+                viewport.removeEventListener('mouseenter', onMouseEnter);
+                viewport.removeEventListener('mouseleave', onMouseLeave);
+                viewport.removeEventListener('focusin', onFocusIn);
+                viewport.removeEventListener('focusout', onFocusOut);
+                viewport.removeEventListener('touchstart', onTouchStart);
+                viewport.removeEventListener('touchend', onTouchEnd);
+                document.removeEventListener('visibilitychange', onVisibilityChange);
+            }
             viewport.removeEventListener('pointerdown', onPointerDown);
             window.removeEventListener('pointermove', onPointerMove);
             window.removeEventListener('pointerup', onPointerUp);
@@ -539,7 +680,7 @@ export function initScrollEffects(options = {}) {
     };
 
     const cleanupCatalogDrag = attachHorizontalDragAndWheel(document.querySelector('[data-catalog-viewport]'));
-    const cleanupTestimonialDrag = attachHorizontalDragAndWheel(document.querySelector('[data-testimonial-viewport]'));
+    const cleanupTestimonialDrag = attachHorizontalDragAndWheel(document.querySelector('[data-testimonial-viewport]'), { autoMarquee: true });
 
     activeGlideControllers = glideControllers;
 
