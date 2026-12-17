@@ -17,6 +17,8 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicOrderController;
 use App\Http\Controllers\Admin\PesananController;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicOrderController::class, 'index'])->name('home');
@@ -138,5 +140,27 @@ Route::middleware(['auth', 'active', 'role:admin,kasir'])
         Route::post('/whatsapp-logs/{whatsappLog}/retry', [WhatsappLogController::class, 'retry'])->name('whatsapp-logs.retry');
         Route::post('/whatsapp-logs/retry-all-failed', [WhatsappLogController::class, 'retryAllFailed'])->name('whatsapp-logs.retry-all');
     });
+
+Route::get('/cron/tick', function (Request $request) {
+    $expected = (string) config('services.whatsapp.verify_token');
+    $incoming = (string) $request->query('token', '');
+
+    abort_unless($expected !== '' && hash_equals($expected, $incoming), 403, 'Token cron tidak valid.');
+
+    Artisan::call('tokoroti:cancel-expired-orders');
+
+    // Jalankan rekap harian otomatis tepat 1 kali setiap hari pada jam 21:00–21:59 WIB
+    if (
+        now()->format('H') === '21'
+        && Cache::add('rekap_harian_sent_'.now()->toDateString(), true, now()->addHours(20))
+    ) {
+        Artisan::call('tokoroti:send-daily-recap');
+    }
+
+    return response()->json([
+        'status' => 'ok',
+        'time'   => now()->toDateTimeString(),
+    ]);
+});
 
 require __DIR__.'/auth.php';

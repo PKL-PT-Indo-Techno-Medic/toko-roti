@@ -140,7 +140,9 @@
                             <div class="font-semibold text-red-600">Sisa: Rp {{ number_format((float) $trx->sisa_tagihan, 0, ',', '.') }}</div>
                         @endif
                         @if($trx->bukti_dp)
-                            <a href="{{ asset('storage/'.$trx->bukti_dp) }}" target="_blank" class="inline-block text-[#6B3318] underline font-medium">
+                            <a href="{{ str_starts_with($trx->bukti_dp, 'data:') ? $trx->bukti_dp : asset('storage/'.$trx->bukti_dp) }}"
+                               target="_blank"
+                               class="inline-block text-[#1659A7] underline font-medium">
                                 Lihat Bukti DP
                             </a>
                         @endif

@@ -569,19 +569,20 @@ class PublicOrderController extends Controller
         }
 
         $validated = $request->validate([
-            'bukti_dp' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'bukti_dp' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1024'],
         ], [
             'bukti_dp.required' => 'Silakan pilih foto/screenshot bukti transfer terlebih dahulu.',
-            'bukti_dp.max' => 'Ukuran gambar bukti transfer maksimal 2 MB.',
+            'bukti_dp.max' => 'Ukuran gambar bukti transfer maksimal 1 MB.',
         ]);
 
-        $path = $request->file('bukti_dp')->store('bukti-dp', 'public');
+        $file = $request->file('bukti_dp');
+        $mime = $file->getMimeType() ?: 'image/jpeg';
+        $base64 = 'data:'.$mime.';base64,'.base64_encode(file_get_contents($file->getRealPath()));
 
         $transaksi->update([
-            'bukti_dp' => $path,
+            'bukti_dp'          => $base64,
             'status_pembayaran' => 'menunggu_verifikasi_dp',
-            // Perpanjang sedikit waktu agar tidak ter-cancel cron saat Admin memeriksa bukti
-            'batas_bayar_dp' => now()->addHours(2),
+            'batas_bayar_dp'    => now()->addHours(2),
         ]);
 
         return back()->with('success', 'Bukti transfer DP berhasil diunggah. Admin kami akan segera memverifikasi pembayaran Anda.');
