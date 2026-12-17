@@ -34,7 +34,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="tracker-config" content="{{ json_encode($trackerConfig, JSON_THROW_ON_ERROR) }}">
     <title>Lacak &amp; Pembayaran {{ $transaksi->nomor_invoice }} - Toko Roti MSA</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script>
     window.__TRACKER_CFG__ = JSON.parse(
         document.querySelector('meta[name="tracker-config"]')?.getAttribute('content') || '{}'
@@ -229,7 +231,7 @@
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
-        body { font-family: 'Inter', Arial, sans-serif; color: #333333; }
+        body { font-family: 'Poppins', system-ui, -apple-system, sans-serif; color: #333333; }
         [x-cloak] { display: none !important; }
         @keyframes popIn {
             0% { transform: scale(0.8); opacity: 0; }

@@ -9,10 +9,17 @@
         }
     },
     "routes": [
-        { "src": "/build/(.*)", "dest": "/build/$1" },
-        { "src": "/images/(.*)", "dest": "/images/$1" },
+        {
+            "src": "/build/(.*)",
+            "headers": { "Cache-Control": "public, max-age=31536000, immutable" },
+            "dest": "/build/$1"
+        },
+        {
+            "src": "/images/(.*)",
+            "headers": { "Cache-Control": "public, max-age=2592000" },
+            "dest": "/images/$1"
+        },
         { "src": "/favicon.ico", "dest": "/favicon.ico" },
-        { "src": "/favicon.svg", "dest": "/favicon.svg" },
         { "src": "/robots.txt", "dest": "/robots.txt" },
         { "src": "/(.*)", "dest": "/api/index.php" }
     ]

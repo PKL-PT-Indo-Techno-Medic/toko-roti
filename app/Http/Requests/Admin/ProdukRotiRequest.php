@@ -31,6 +31,7 @@ class ProdukRotiRequest extends FormRequest
             'is_tersedia' => ['required', 'boolean'],
             'estimasi_jam_buat' => ['nullable', 'integer', 'min:1', 'max:168'],
             'bisa_dibuat_po' => ['nullable', 'boolean'],
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ];
     }
 
@@ -41,6 +42,9 @@ class ProdukRotiRequest extends FormRequest
             'nama_produk.required' => 'Nama produk wajib diisi.',
             'harga_jual.min' => 'Harga jual tidak boleh bernilai negatif.',
             'stok_harian.min' => 'Stok harian tidak boleh bernilai negatif.',
+            'gambar.image' => 'File harus berupa gambar (JPG, PNG, atau WebP).',
+            'gambar.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WebP.',
+            'gambar.max' => 'Ukuran gambar maksimal 5 MB.',
         ];
     }
 }

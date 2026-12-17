@@ -1,21 +1,26 @@
-<x-app-layout>
-    <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h2 class="font-semibold text-xl text-gray-900 leading-tight">Daftar Pesanan &amp; Transaksi</h2>
-                <p class="text-sm text-gray-500 mt-0.5">Pantau transaksi langsung, pre-order, pengiriman kurir, dan ubah status pesanan.</p>
-            </div>
-            <a href="{{ route('operasional.pos.create') }}" class="inline-flex items-center px-4 py-2 rounded-lg bg-[#f85322] hover:bg-[#e14416] text-white text-sm font-semibold transition-colors">
-                + Transaksi POS Baru
-            </a>
+@extends(auth()->user()->role === 'admin' ? 'layouts.admin' : 'layouts.kasir')
+@section('title', 'Daftar Pesanan & Transaksi')
+@section('heading', 'Daftar Pesanan & Transaksi')
+
+@section('content')
+<div class="space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Daftar Pesanan &amp; Transaksi</h2>
+            <p class="text-sm text-gray-500 mt-0.5">Pantau transaksi langsung, pre-order, pengiriman kurir, dan ubah status pesanan.</p>
         </div>
-    </x-slot>
+        <a href="{{ route('operasional.pos.create') }}" class="inline-flex items-center px-4 py-2 rounded-lg bg-[#f85322] hover:bg-[#e14416] text-white text-sm font-semibold transition-colors">
+            + Transaksi POS Baru
+        </a>
+    </div>
 
-    <div class="py-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            <x-flash-alerts />
+    @if (session('status'))
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800">
+            {{ session('status') }}
+        </div>
+    @endif
 
-            <form method="GET" action="{{ route('operasional.transaksi.index') }}" class="flex flex-wrap gap-2">
+    <form method="GET" action="{{ route('operasional.transaksi.index') }}" class="flex flex-wrap gap-2">
                 <input
                     type="search"
                     name="q"
@@ -99,6 +104,5 @@
             </div>
 
             {{ $transaksis->links() }}
-        </div>
-    </div>
-</x-app-layout>
+</div>
+@endsection

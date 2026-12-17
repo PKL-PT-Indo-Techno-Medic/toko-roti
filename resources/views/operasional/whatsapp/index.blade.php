@@ -1,26 +1,31 @@
-<x-app-layout>
-    <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h2 class="font-semibold text-xl text-gray-900 leading-tight">Monitoring Log WhatsApp</h2>
-                <p class="text-sm text-gray-500 mt-0.5">Pantau antrean struk, notifikasi siap ambil, rekap harian, webhook masuk, dan kirim ulang pesan gagal.</p>
-            </div>
-            @if ($summary['gagal'] > 0)
-                <form method="POST" action="{{ route('operasional.whatsapp-logs.retry-all') }}">
-                    @csrf
-                    <button type="submit" class="px-4 py-2 rounded-lg bg-[#f85322] hover:bg-[#e14416] text-white text-sm font-semibold transition-colors">
-                        Kirim Ulang Semua Gagal ({{ $summary['gagal'] }})
-                    </button>
-                </form>
-            @endif
+@extends(auth()->user()->role === 'admin' ? 'layouts.admin' : 'layouts.kasir')
+@section('title', 'Monitoring Log WhatsApp')
+@section('heading', 'Monitoring Log WhatsApp')
+
+@section('content')
+<div class="space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 class="font-semibold text-xl text-gray-900 leading-tight">Monitoring Log WhatsApp</h2>
+            <p class="text-sm text-gray-500 mt-0.5">Pantau antrean struk, notifikasi siap ambil, rekap harian, webhook masuk, dan kirim ulang pesan gagal.</p>
         </div>
-    </x-slot>
+        @if ($summary['gagal'] > 0)
+            <form method="POST" action="{{ route('operasional.whatsapp-logs.retry-all') }}">
+                @csrf
+                <button type="submit" class="px-4 py-2 rounded-lg bg-[#f85322] hover:bg-[#e14416] text-white text-sm font-semibold transition-colors">
+                    Kirim Ulang Semua Gagal ({{ $summary['gagal'] }})
+                </button>
+            </form>
+        @endif
+    </div>
 
-    <div class="py-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            <x-flash-alerts />
+    @if (session('status'))
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800">
+            {{ session('status') }}
+        </div>
+    @endif
 
-            <!-- Summary Counters -->
+    <!-- Summary Counters -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
                     <p class="text-xs font-medium uppercase text-gray-500">Total Log</p>
@@ -136,6 +141,5 @@
             </div>
 
             {{ $logs->links() }}
-        </div>
-    </div>
-</x-app-layout>
+</div>
+@endsection

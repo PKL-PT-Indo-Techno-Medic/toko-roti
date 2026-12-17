@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\ProduksiController;
 use App\Http\Controllers\Admin\StokHarianController;
 use App\Http\Controllers\Api\WebhookWhatsAppController;
 use App\Http\Controllers\Kasir\DashboardController as KasirDashboardController;
+use App\Http\Controllers\MediaProdukController;
 use App\Http\Controllers\Operasional\PosController;
 use App\Http\Controllers\Operasional\TransaksiController as OperasionalTransaksiController;
 use App\Http\Controllers\Operasional\WhatsappLogController;
@@ -44,6 +45,8 @@ Route::post('/lacak/{kode_tracking}/batalkan', [PublicOrderController::class, 'b
     ->middleware('throttle:10,1')
     ->name('lacak.batalkan');
 Route::post('/webhook/whatsapp', [WebhookWhatsAppController::class, 'receive']);
+Route::get('/media/produk/{produk}', [MediaProdukController::class, 'show'])
+    ->name('media.produk');
 
 
 Route::middleware(['auth', 'active'])->group(function () {
@@ -55,7 +58,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    // Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
 Route::middleware(['auth', 'active', 'role:admin'])
@@ -75,6 +78,8 @@ Route::middleware(['auth', 'active', 'role:admin'])
         Route::post('/produk', [ProdukRotiController::class, 'store'])->name('produk.store');
         Route::put('/produk/{produk}', [ProdukRotiController::class, 'update'])->name('produk.update');
         Route::delete('/produk/{produk}', [ProdukRotiController::class, 'destroy'])->name('produk.destroy');
+        Route::post('/produk/{produk}/gambar', [ProdukRotiController::class, 'updateGambar'])->name('produk.gambar.update');
+        Route::delete('/produk/{produk}/gambar', [ProdukRotiController::class, 'destroyGambar'])->name('produk.gambar.destroy');
 
         // F.5 Stok Harian
         Route::get('/stok', [StokHarianController::class, 'index'])->name('stok.index');

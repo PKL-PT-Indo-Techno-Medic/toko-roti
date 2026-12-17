@@ -69,8 +69,9 @@
                                 :alt="item.alt"
                                 width="72"
                                 height="72"
+                                loading="lazy"
                                 decoding="async"
-                                class="w-full h-full object-contain mix-blend-multiply"
+                                class="w-full h-full object-cover rounded-lg"
                             >
                         </picture>
                         <div class="flex-1 min-w-0">

@@ -1,31 +1,36 @@
-<x-app-layout>
-    <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <div class="flex items-center gap-3">
-                    <h2 class="font-semibold text-xl text-gray-900 leading-tight">{{ $transaksi->nomor_invoice }}</h2>
-                    <x-order-status-badge :status="$transaksi->status_pesanan" :metode="$transaksi->metode_pengiriman ?? 'ambil_toko'" />
-                </div>
-                <p class="text-sm text-gray-500 mt-0.5">
-                    Dibuat {{ $transaksi->created_at?->format('d/m/Y H:i') }} &bull; Oleh: {{ $transaksi->user?->name ?? 'Pemesanan Mandiri Web' }}
-                </p>
+@extends(auth()->user()->role === 'admin' ? 'layouts.admin' : 'layouts.kasir')
+@section('title', 'Detail Transaksi ' . $transaksi->nomor_invoice)
+@section('heading', 'Detail Transaksi ' . $transaksi->nomor_invoice)
+
+@section('content')
+<div class="max-w-5xl mx-auto space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <div class="flex items-center gap-3">
+                <h2 class="font-semibold text-xl text-gray-900 leading-tight">{{ $transaksi->nomor_invoice }}</h2>
+                <x-order-status-badge :status="$transaksi->status_pesanan" :metode="$transaksi->metode_pengiriman ?? 'ambil_toko'" />
             </div>
-            <div class="flex items-center gap-2">
-                <a href="{{ route('operasional.transaksi.pdf', ['transaksi' => $transaksi, 'download' => 1]) }}" class="px-4 py-2 rounded-lg bg-[#421b11] hover:bg-[#482113] text-white text-sm font-semibold">
-                    Download Struk PDF
-                </a>
-                <a href="{{ route('operasional.transaksi.index') }}" class="px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                    Kembali ke Daftar
-                </a>
-            </div>
+            <p class="text-sm text-gray-500 mt-0.5">
+                Dibuat {{ $transaksi->created_at?->format('d/m/Y H:i') }} &bull; Oleh: {{ $transaksi->user?->name ?? 'Pemesanan Mandiri Web' }}
+            </p>
         </div>
-    </x-slot>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('operasional.transaksi.pdf', ['transaksi' => $transaksi, 'download' => 1]) }}" class="px-4 py-2 rounded-lg bg-[#421b11] hover:bg-[#482113] text-white text-sm font-semibold">
+                Download Struk PDF
+            </a>
+            <a href="{{ route('operasional.transaksi.index') }}" class="px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Kembali ke Daftar
+            </a>
+        </div>
+    </div>
 
-    <div class="py-8">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <x-flash-alerts />
+    @if (session('status'))
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800">
+            {{ session('status') }}
+        </div>
+    @endif
 
-            <!-- Aksi Status Pesanan & Pelunasan -->
+    <!-- Aksi Status Pesanan & Pelunasan -->
             @php
                 $metodeKirim = $transaksi->metode_pengiriman ?? 'ambil_toko';
                 $nextStatuses = \App\Services\OrderStatusService::nextAllowedStatuses($transaksi->status_pesanan, $metodeKirim);
@@ -254,6 +259,5 @@
                     @endforelse
                 </div>
             </div>
-        </div>
-    </div>
-</x-app-layout>
+</div>
+@endsection

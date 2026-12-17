@@ -55,9 +55,10 @@
                             :src="selectedProduct.image"
                             :alt="selectedProduct.alt"
                             width="284"
-                            height="264"
+                            height="220"
+                            loading="lazy"
                             decoding="async"
-                            class="max-h-[220px] max-w-full object-contain mix-blend-multiply"
+                            class="w-full h-[220px] object-cover rounded-xl"
                         >
                     </picture>
                 </div>

@@ -6,9 +6,12 @@
     <title>@yield('title', 'Admin') - Toko Roti Makmur Sejahtera Abadi</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="alternate icon" href="/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/admin.js'])
     <style>
-        body { font-family: 'Inter', Arial, sans-serif; color: #290F0A; }
+        body { font-family: 'Poppins', system-ui, -apple-system, sans-serif; color: #333333; }
     </style>
 </head>
 <body class="bg-[#FAF7F4] min-h-screen antialiased"
@@ -273,5 +276,7 @@
             </main>
         </div>
     </div>
+
+    @include('partials.prefetch-progress-bar')
 </body>
 </html>

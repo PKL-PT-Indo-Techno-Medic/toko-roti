@@ -23,6 +23,7 @@ class ProdukRoti extends Model
         'is_featured',
         'estimasi_jam_buat',
         'bisa_dibuat_po',
+        'gambar_updated_at',
     ];
 
     protected $casts = [
@@ -32,6 +33,7 @@ class ProdukRoti extends Model
         'is_featured' => 'boolean',
         'estimasi_jam_buat' => 'integer',
         'bisa_dibuat_po' => 'boolean',
+        'gambar_updated_at' => 'datetime',
     ];
 
     public function kategori()
@@ -44,40 +46,34 @@ class ProdukRoti extends Model
         return $this->hasMany(DetailTransaksi::class, 'produk_roti_id');
     }
 
-    // Accessor: panggil $produk->gambar_url di Blade atau JSON API
+    public function gambar()
+    {
+        return $this->hasOne(ProdukGambar::class, 'produk_roti_id');
+    }
+
+    /**
+     * Mengembalikan URL gambar produk terbaik:
+     * 1. Jika Admin sudah upload gambar kustom -> rute CDN /media/produk/{id}?v={timestamp}
+     * 2. Fallback ke aset statis public/images/produk/{id}.jpg jika tersedia
+     * 3. Fallback ke SVG placeholder ringan (inline, 0 request tambahan)
+     */
     public function getGambarUrlAttribute(): string
     {
-        if (is_string($this->gambar) && $this->gambar !== '') {
-            if (str_starts_with($this->gambar, 'http://')
-                || str_starts_with($this->gambar, 'https://')) {
-                return $this->gambar;
-            }
+        if ($this->gambar_updated_at) {
+            return route('media.produk', [
+                'produk' => $this->id,
+                'v'      => $this->gambar_updated_at->timestamp,
+            ]);
+        }
 
-            $relative = ltrim($this->gambar, '/');
-            if (file_exists(public_path($relative))) {
-                return '/'.$relative;
-            }
-
-            $dotPos = strrpos($relative, '.');
-            if ($dotPos !== false) {
-                $base = substr($relative, 0, $dotPos);
-                foreach (['png', 'jpg', 'jpeg', 'webp', 'svg'] as $ext) {
-                    $candidate = "{$base}.{$ext}";
-                    if (file_exists(public_path($candidate))) {
-                        return '/'.$candidate;
-                    }
-                }
+        foreach (['webp', 'jpg', 'jpeg', 'png'] as $ext) {
+            $relativePath = "images/produk/{$this->id}.{$ext}";
+            if (file_exists(public_path($relativePath))) {
+                return asset($relativePath);
             }
         }
 
-        foreach (['jpg', 'jpeg', 'png', 'webp'] as $ext) {
-            $relative = "images/produk/{$this->id}.{$ext}";
-            if (file_exists(public_path($relative))) {
-                return '/'.$relative;
-            }
-        }
-
-        return '/images/produk/4.jpg';
+        return asset('images/produk/default-roti.svg');
     }
 
     /**

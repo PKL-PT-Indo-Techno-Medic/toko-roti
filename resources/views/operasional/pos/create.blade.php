@@ -8,23 +8,12 @@
         'gambar' => $p->gambar_url,
     ])->values();
 @endphp
-<x-app-layout>
-    <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h2 class="font-semibold text-xl text-gray-900 leading-tight">Kasir POS (Transaksi Langsung)</h2>
-                <p class="text-sm text-gray-500 mt-0.5">Catat pembelian di toko, pre-order, atau pengiriman kurir dengan pengurangan stok otomatis.</p>
-            </div>
-            <a href="{{ route('operasional.transaksi.index') }}" class="px-4 py-2 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                Daftar Transaksi
-            </a>
-        </div>
-    </x-slot>
+@extends('layouts.kasir')
+@section('title', 'Kasir POS')
 
-    <div class="py-8">
-        <div
-            class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5"
-            x-data="{
+@section('content')
+<div class="space-y-5"
+     x-data="{
                 products: @js($posProducts),
                 cart: [],
                 tipe: @js(old('tipe_pesanan', 'langsung')),
@@ -63,15 +52,19 @@
                 }
             }"
         >
-            <x-flash-alerts />
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-semibold text-xl text-gray-900 leading-tight">Kasir POS (Transaksi Langsung)</h2>
+                    <p class="text-sm text-gray-500 mt-0.5">Catat pembelian di toko, pre-order, atau pengiriman kurir dengan pengurangan stok otomatis.</p>
+                </div>
+                <a href="{{ route('operasional.transaksi.index') }}" class="px-4 py-2 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    Daftar Transaksi
+                </a>
+            </div>
 
-            @if ($errors->any())
-                <div class="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-                    <ul class="list-disc list-inside space-y-1">
-                        @foreach ($errors->all() as $err)
-                            <li>{{ $err }}</li>
-                        @endforeach
-                    </ul>
+            @if (session('status'))
+                <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800">
+                    {{ session('status') }}
                 </div>
             @endif
 
@@ -87,7 +80,14 @@
                                     @click="addItem({ id: {{ $produk->id }}, nama_produk: @js($produk->nama_produk), harga_jual: {{ (float) $produk->harga_jual }}, stok_harian: {{ (int) $produk->stok_harian }} })"
                                     class="p-3.5 rounded-xl border border-gray-200 hover:border-[#f85322] hover:bg-orange-50/40 text-left flex items-center gap-3 transition-colors"
                                 >
-                                    <img src="{{ $produk->gambar_url }}" alt="{{ $produk->nama_produk }}" class="size-12 rounded-lg object-contain bg-gray-50 shrink-0">
+                                    <img src="{{ $produk->gambar_url }}"
+                                         alt="{{ $produk->nama_produk }}"
+                                         width="48"
+                                         height="48"
+                                         loading="{{ $loop->index < 3 ? 'eager' : 'lazy' }}"
+                                         decoding="async"
+                                         @if($loop->index < 3) fetchpriority="high" @endif
+                                         class="w-12 h-12 rounded-lg object-cover bg-gray-50 shrink-0">
                                     <div class="min-w-0 flex-1">
                                         <p class="font-semibold text-sm text-gray-900 truncate">{{ $produk->nama_produk }}</p>
                                         <p class="text-xs text-gray-500">{{ $produk->kategori?->nama_kategori ?? '-' }} &bull; Stok: {{ $produk->stok_harian }}</p>
@@ -200,5 +200,4 @@
                 </div>
             </div>
         </div>
-    </div>
-</x-app-layout>
+@endsection

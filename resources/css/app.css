@@ -1,8 +1,3 @@
-@import '@fontsource-variable/inter/opsz.css';
-@import '@fontsource/inter/latin-400.css';
-@import '@fontsource/inter/latin-500.css';
-@import '@fontsource/inter/latin-600.css';
-@import '@fontsource/inter/latin-700.css';
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -48,7 +43,7 @@
 }
 
 @theme {
-    --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+    --font-sans: 'Poppins', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
     --color-espresso: #421b11;
     --color-roast: #482113;
     --color-caption-dark: #290f0a;
@@ -68,17 +63,34 @@
 @layer base {
     html {
         scroll-behavior: smooth;
-        font-family: var(--font-sans);
-        font-optical-sizing: auto;
-        font-feature-settings: 'liga' 1, 'calt' 1;
+        font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
         color: var(--text-dark);
         background-color: var(--surface-page);
     }
 
     body {
+        @apply font-normal text-[#333333];
         overflow-x: clip;
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
+    }
+
+    nav a {
+        @apply font-medium;
+    }
+
+    button,
+    [type='submit'] {
+        @apply font-medium;
+    }
+
+    h1 {
+        @apply font-bold tracking-tight;
+    }
+
+    h2,
+    h3 {
+        @apply font-semibold tracking-tight;
     }
 
     [x-cloak] {
@@ -98,6 +110,10 @@
         outline-offset: 3px;
     }
 }
+
+/* Kelas bantuan khusus Hero & Product Title */
+.hero-headline { @apply font-extrabold tracking-tight; }
+.product-title { @apply font-semibold; }
 
 /* Typography classes aligned exactly to Figma styles (Inter Variable opsz 14..32) */
 .type-wordmark {

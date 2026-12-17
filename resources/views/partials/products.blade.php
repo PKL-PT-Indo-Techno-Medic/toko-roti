@@ -140,7 +140,7 @@
                 class="overflow-x-auto no-scrollbar overscroll-x-contain pb-2 select-none cursor-grab active:cursor-grabbing"
             >
             <div data-catalog-track class="flex flex-nowrap gap-[20px] lg:gap-[29px] items-start w-max">
-                <template x-for="product in filteredProducts" :key="product.id">
+                <template x-for="(product, idx) in filteredProducts" :key="product.id">
                     <article
                         class="w-[292px] sm:w-[332px] lg:w-[394px] shrink-0 snap-start flex flex-col gap-[20px]"
                     >
@@ -189,10 +189,11 @@
                                         :src="product.image"
                                         :alt="product.alt"
                                         width="284"
-                                        height="264"
-                                        loading="lazy"
+                                        height="232"
+                                        :loading="idx < 3 ? 'eager' : 'lazy'"
+                                        :fetchpriority="idx < 3 ? 'high' : 'auto'"
                                         decoding="async"
-                                        class="max-h-full max-w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105"
+                                        class="w-full h-full object-cover rounded-xl transition-transform duration-300 group-hover:scale-105"
                                     >
                                 </picture>
                             </button>

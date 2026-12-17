@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Kategori;
 use App\Models\Pelanggan;
+use App\Models\ProdukGambar;
 use App\Models\ProdukRoti;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class AdminMasterDataTest extends TestCase
@@ -137,5 +139,51 @@ class AdminMasterDataTest extends TestCase
             'nama' => 'Budi Santoso Updated',
             'no_whatsapp' => '6281299998888',
         ]);
+    }
+
+    public function test_admin_can_upload_serve_and_delete_custom_product_image(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $kategori = Kategori::create(['nama_kategori' => 'Pastry']);
+
+        $initialFile = UploadedFile::fake()->image('croissant.png', 1000, 800);
+
+        $this->actingAs($admin)
+            ->post('/admin/produk', [
+                'kategori_id' => $kategori->id,
+                'nama_produk' => 'Croissant Mentega',
+                'harga_jual' => 22000,
+                'stok_harian' => 12,
+                'is_tersedia' => '1',
+                'gambar' => $initialFile,
+            ])
+            ->assertRedirect(route('admin.produk.index'));
+
+        $produk = ProdukRoti::where('nama_produk', 'Croissant Mentega')->firstOrFail();
+        $this->assertNotNull($produk->gambar_updated_at);
+        $this->assertDatabaseHas('produk_gambars', ['produk_roti_id' => $produk->id]);
+        $this->assertStringContainsString("/media/produk/{$produk->id}?v=", $produk->gambar_url);
+
+        $mediaResponse = $this->get(route('media.produk', $produk));
+        $mediaResponse->assertOk();
+        $mediaResponse->assertHeader('Content-Type', 'image/webp');
+
+        $replacementFile = UploadedFile::fake()->image('croissant-new.jpg', 600, 600);
+        $this->actingAs($admin)
+            ->post(route('admin.produk.gambar.update', $produk), [
+                'gambar' => $replacementFile,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(1, ProdukGambar::where('produk_roti_id', $produk->id)->count());
+
+        $this->actingAs($admin)
+            ->delete(route('admin.produk.gambar.destroy', $produk))
+            ->assertRedirect();
+
+        $produk->refresh();
+        $this->assertNull($produk->gambar_updated_at);
+        $this->assertDatabaseMissing('produk_gambars', ['produk_roti_id' => $produk->id]);
+        $this->get(route('media.produk', $produk))->assertNotFound();
     }
 }
