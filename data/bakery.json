@@ -34,14 +34,14 @@
       "tokoh_nama": "Ibu Sari Rahmawati",
       "tokoh_peran": "/Kepala Baker",
       "tokoh_bio": "Lebih dari 12 tahun memandu dapur Toko Roti Makmur Sejahtera Abadi dalam menghadirkan roti sourdough, brownies fudge, dan pastry renyah setiap pagi.",
-      "foto_utama": "/assets/figma/chef-portrait.png?v=2",
+      "foto_utama": "/images/produk/12.jpg",
       "foto_utama_alt": "Kepala Baker Toko Roti Makmur Sejahtera Abadi memegang kue segar",
       "caption_baris": [
         "Dipanggang Segar",
         "Setiap Hari Dengan Cinta,",
         "Khusus Untuk Anda"
       ],
-      "foto_pendamping": "/assets/figma/chef-pastry-selection.png",
+      "foto_pendamping": "/images/produk/13.jpg",
       "foto_pendamping_alt": "Aneka pilihan pastry dan roti hangat dari oven Toko Roti Makmur"
     },
     {
@@ -55,14 +55,14 @@
       "tokoh_nama": "Standar Mutu Harian",
       "tokoh_peran": "/Kloter Pagi & Sore",
       "tokoh_bio": "Produk dengan stok habis langsung ditandai 'Habis' di katalog sehingga tidak terjadi kelebihan pesanan dan kualitas tiap loyang tetap seragam.",
-      "foto_utama": "/assets/figma/chef-pastry-selection.png",
+      "foto_utama": "/images/produk/13.jpg",
       "foto_utama_alt": "Keranjang roti dan pastry panggangan kloter pagi Toko Roti Makmur",
       "caption_baris": [
         "Kuota Produksi Harian",
         "Selalu Segar Keluar",
         "Dari Oven Kami"
       ],
-      "foto_pendamping": "/assets/figma/product-sourdough-bread.png",
+      "foto_pendamping": "/images/produk/4.jpg",
       "foto_pendamping_alt": "Roti Sourdough Klasik panggangan segar hari ini"
     },
     {
@@ -76,14 +76,14 @@
       "tokoh_nama": "Layanan Pelanggan Cepat",
       "tokoh_peran": "/Ambil di Toko & Kurir",
       "tokoh_bio": "Invoice terbit otomatis beserta nomor pelacakan pesanan agar Anda dapat memantau proses mulai dari Diproses hingga Siap Diambil kapan saja.",
-      "foto_utama": "/assets/figma/promo-sweet-savings.png",
+      "foto_utama": "/images/produk/14.jpg",
       "foto_utama_alt": "Keranjang roti pilihan siap kirim dan siap diambil pelanggan",
       "caption_baris": [
         "Tanpa Perlu Akun,",
         "Notifikasi WhatsApp",
         "Langsung Ke Ponsel"
       ],
-      "foto_pendamping": "/assets/figma/hero-croissant.png",
+      "foto_pendamping": "/images/produk/11.jpg",
       "foto_pendamping_alt": "Croissant hangat siap diantarkan atau diambil di toko"
     }
   ],
@@ -95,7 +95,7 @@
       "deskripsi": "Nikmati potongan spesial untuk pilihan roti dan kue hangat setiap akhir pekan.",
       "cta_label": "Belanja Sekarang",
       "action": "filter-all",
-      "image": "/assets/figma/promo-sweet-savings.png",
+      "image": "/images/produk/14.jpg",
       "image_alt": "Keranjang aneka roti dan pastry segar Toko Roti Makmur"
     },
     {
@@ -105,7 +105,7 @@
       "deskripsi": "Pesan roti favorit Anda secara mandiri, siap diambil di toko atau diantar kurir.",
       "cta_label": "Pesan Hari Ini!",
       "action": "open-checkout",
-      "image": "/assets/figma/promo-fresh-bakes-icons.svg",
+      "image": "/images/produk/promo-fresh-bakes-icons.svg",
       "image_alt": "Ilustrasi garis roti tawar dan croissant hangat"
     },
     {
@@ -115,7 +115,7 @@
       "deskripsi": "Terima pesanan pre-order kue ulang tahun dan paket hantaran acara keluarga.",
       "cta_label": "Pesan Pre-Order!",
       "action": "open-preorder",
-      "image": "/assets/figma/promo-celebration-donut.png",
+      "image": "/images/produk/3.jpg",
       "image_alt": "Donat bomboloni gula halus dan selai beri untuk acara spesial"
     }
   ],
@@ -127,7 +127,7 @@
       "kutipan": "\"Saya sudah berlangganan di Toko Roti Makmur Sejahtera Abadi lebih dari setahun, dan kualitasnya selalu konsisten. Setiap pesanan tiba tepat waktu dengan roti yang masih hangat dan harum mentega.\"",
       "nama": "Sarah M.",
       "peran": "Pelanggan Tetap",
-      "avatar": "/assets/figma/testimonial-sarah.png"
+      "avatar": "/images/produk/16.jpg"
     },
     {
       "id": 2,
@@ -136,7 +136,7 @@
       "kutipan": "\"Fitur pemesanan mandiri tanpa ribet login sangat membantu untuk pre-order rapat kantor. Begitu roti selesai dipanggang, notifikasi siap diambil langsung masuk ke WhatsApp.\"",
       "nama": "Michael P.",
       "peran": "Pelanggan Pre-Order",
-      "avatar": "/assets/figma/testimonial-michael.png"
+      "avatar": "/images/produk/17.jpg"
     },
     {
       "id": 3,

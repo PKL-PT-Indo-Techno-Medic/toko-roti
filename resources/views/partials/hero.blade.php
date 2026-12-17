@@ -20,7 +20,7 @@
         class="hidden md:block pointer-events-none select-none absolute left-[4%] xl:left-[146px] top-[285px] w-[112px] lg:w-[148px] h-[112px] lg:h-[148px] z-[2] will-change-transform"
         aria-hidden="true"
     >
-        <img src="/assets/figma/icon-bread-outline.svg" alt="" width="148" height="148" class="w-full h-full object-contain">
+        <img src="/images/produk/icon-bread-outline.svg" alt="" width="148" height="148" class="w-full h-full object-contain">
     </div>
 
     <div
@@ -28,7 +28,7 @@
         class="hidden md:block pointer-events-none select-none absolute right-[4%] xl:right-[111px] top-[242px] w-[112px] lg:w-[148px] h-[112px] lg:h-[148px] z-[2] will-change-transform"
         aria-hidden="true"
     >
-        <img src="/assets/figma/icon-croissant-outline.svg" alt="" width="148" height="148" class="w-full h-full object-contain">
+        <img src="/images/produk/icon-croissant-outline.svg" alt="" width="148" height="148" class="w-full h-full object-contain">
     </div>
 
     <!-- Desktop Bread Contact Shadow & 3D Croissant Stack (Foreground Parallax) -->
@@ -37,7 +37,7 @@
         class="hidden md:block pointer-events-none select-none absolute bottom-[14px] lg:bottom-[18px] left-1/2 -translate-x-1/2 w-[300px] lg:w-[390px] h-[54px] z-[4]"
         aria-hidden="true"
     >
-        <img src="/assets/figma/hero-shadow.svg" alt="" width="344" height="54" class="w-full h-full object-contain scale-115">
+        <img src="/images/produk/hero-shadow.svg" alt="" width="344" height="54" class="w-full h-full object-contain scale-115">
     </div>
 
     <div
@@ -45,15 +45,14 @@
         class="hidden md:block pointer-events-none select-none absolute bottom-[44px] lg:bottom-[58px] left-1/2 w-[350px] lg:w-[500px] h-[255px] lg:h-[364px] hero-croissant-pose z-[5] will-change-transform"
     >
         <picture class="w-full h-full block">
-            <source srcset="/assets/figma/hero-croissant.webp?v=4" type="image/webp">
             <img
-                src="/assets/figma/hero-croissant.png?v=4"
+                src="/images/produk/11.jpg"
                 alt="Tumpukan croissant mentega keemasan panggang segar Toko Roti Makmur Sejahtera Abadi"
                 width="960"
                 height="699"
                 fetchpriority="high"
                 decoding="sync"
-                class="w-full h-full object-contain drop-shadow-[0_18px_28px_rgba(20,7,3,0.45)]"
+                class="w-full h-full object-contain [mask-image:radial-gradient(ellipse_96%_94%_at_50%_50%,black_85%,transparent_100%)]"
             >
         </picture>
     </div>
@@ -84,15 +83,14 @@
         <!-- Mobile Croissant Showcase (keeps mobile balanced without overlapping text) -->
         <div class="md:hidden relative mx-auto my-6 w-[290px] h-[211px] flex items-center justify-center">
             <picture class="w-full h-full block">
-                <source srcset="/assets/figma/hero-croissant.webp?v=4" type="image/webp">
                 <img
-                    src="/assets/figma/hero-croissant.png?v=4"
+                    src="/images/produk/11.jpg"
                     alt="Croissant panggang segar Toko Roti Makmur Sejahtera Abadi"
                     width="960"
                     height="699"
                     fetchpriority="high"
                     decoding="sync"
-                    class="w-full h-full object-contain drop-shadow-[0_18px_28px_rgba(20,7,3,0.45)]"
+                    class="w-full h-full object-contain [mask-image:radial-gradient(ellipse_96%_94%_at_50%_50%,black_85%,transparent_100%)]"
                 >
             </picture>
         </div>
@@ -111,7 +109,7 @@
                 <div class="flex flex-wrap items-center gap-[8px]">
                     <span class="type-hero-rating text-white tabular-nums">{{ $bakery['hero']['rating_nilai'] ?? '4.8' }}</span>
                     <img
-                        src="/assets/figma/hero-rating-stars.svg"
+                        src="/images/produk/hero-rating-stars.svg"
                         alt="Penilaian 5 bintang pelanggan"
                         width="86"
                         height="18"

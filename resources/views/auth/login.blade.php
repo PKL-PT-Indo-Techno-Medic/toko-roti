@@ -25,7 +25,7 @@
     <div class="relative min-h-screen w-full overflow-hidden flex flex-col justify-between">
         <!-- Background Image -->
         <img
-            src="{{ asset('images/login-bakery-bg.jpg') }}"
+            src="{{ asset('images/produk/18.jpg') }}"
             alt=""
             aria-hidden="true"
             class="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"

@@ -59,7 +59,7 @@
                                 height="132"
                                 loading="lazy"
                                 decoding="async"
-                                class="w-[126px] h-[126px] object-contain"
+                                class="w-[126px] h-[126px] object-contain mix-blend-multiply"
                             >
                         </picture>
                     </template>

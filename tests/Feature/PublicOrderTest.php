@@ -25,7 +25,7 @@ class PublicOrderTest extends TestCase
             'nama_produk' => 'Roti Sourdough DB',
             'deskripsi_singkat' => 'Roti segar dari database',
             'deskripsi_lengkap' => 'Deskripsi lengkap dari database',
-            'gambar' => '/assets/figma/product-sourdough-bread.png',
+            'gambar' => '/images/produk/4.jpg',
             'harga_jual' => 38000,
             'stok_harian' => 14,
             'is_tersedia' => true,

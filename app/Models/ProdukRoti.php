@@ -64,7 +64,7 @@ class ProdukRoti extends Model
             }
         }
 
-        return '/assets/figma/product-sourdough-bread.png';
+        return '/images/produk/4.jpg';
     }
 
     /**

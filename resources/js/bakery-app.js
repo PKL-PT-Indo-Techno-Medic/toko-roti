@@ -174,7 +174,7 @@ export function registerBakeryStore(Alpine) {
                     harga_jual: Number(p.harga_jual) || 0,
                     estimasi_jam: Number(p.estimasi_jam) || this.storeSettings.estimasi_default_jam,
                     bisa_dibuat_po: p.bisa_dibuat_po !== undefined ? Boolean(p.bisa_dibuat_po) : true,
-                    image: p.image || '/assets/figma/product-sourdough-bread.webp',
+                    image: p.image || '/images/produk/4.jpg',
                     alt: p.alt || p.nama_produk,
                 }));
             } else {
@@ -191,7 +191,7 @@ export function registerBakeryStore(Alpine) {
                             stok_harian: Math.max(0, stok),
                             estimasi_jam: Number(p.estimasi_jam_buat) || this.storeSettings.estimasi_default_jam,
                             bisa_dibuat_po: p.bisa_dibuat_po !== undefined ? Boolean(p.bisa_dibuat_po) : true,
-                            image: this.webpSrc(asset.image || '/assets/figma/product-sourdough-bread.webp'),
+                            image: this.webpSrc(asset.image || '/images/produk/4.jpg'),
                             alt: asset.alt || p.nama_produk,
                         };
                     });
@@ -448,7 +448,7 @@ export function registerBakeryStore(Alpine) {
                         harga_jual: Number(p.harga_jual) || 0,
                         estimasi_jam: Number(p.estimasi_jam) || this.storeSettings.estimasi_default_jam,
                         bisa_dibuat_po: p.bisa_dibuat_po !== undefined ? Boolean(p.bisa_dibuat_po) : true,
-                        image: p.image || '/assets/figma/product-sourdough-bread.png',
+                        image: p.image || '/images/produk/4.jpg',
                         alt: p.alt || p.nama_produk,
                     }));
                 }

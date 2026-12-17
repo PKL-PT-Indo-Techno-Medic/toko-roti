@@ -63,7 +63,7 @@
                         aria-label="Geser katalog ke produk sebelumnya"
                         class="size-[44px] rounded-full inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
                     >
-                        <img src="/assets/figma/arrow-prev.svg" alt="" width="44" height="44" class="w-[44px] h-[44px]">
+                        <img src="/images/produk/arrow-prev.svg" alt="" width="44" height="44" class="w-[44px] h-[44px]">
                     </button>
                     <button
                         type="button"
@@ -71,7 +71,7 @@
                         aria-label="Geser katalog ke produk berikutnya"
                         class="size-[44px] rounded-full inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
                     >
-                        <img src="/assets/figma/arrow-next.svg" alt="" width="44" height="44" class="w-[44px] h-[44px]">
+                        <img src="/images/produk/arrow-next.svg" alt="" width="44" height="44" class="w-[44px] h-[44px]">
                     </button>
                 </div>
             </div>

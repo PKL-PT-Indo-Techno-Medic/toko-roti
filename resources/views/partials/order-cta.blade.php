@@ -38,12 +38,11 @@
 
     <div data-cta-parallax="pastries" class="w-full mt-8 md:mt-10 overflow-hidden select-none pointer-events-none">
         <picture class="w-full block">
-            <source srcset="/assets/figma/cta-pastries.webp?v=3" type="image/webp">
             <img
-                src="/assets/figma/cta-pastries.png?v=3"
+                src="/images/produk/15.jpg"
                 alt="Deretan roti, croissant, dan pastry panggangan hangat Toko Roti Makmur Sejahtera Abadi"
-                width="1920"
-                height="549"
+                width="1600"
+                height="458"
                 loading="lazy"
                 decoding="async"
                 class="w-full h-[140px] sm:h-[190px] md:h-[250px] lg:h-[300px] xl:h-[340px] object-cover object-top block"

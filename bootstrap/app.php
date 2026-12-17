@@ -16,13 +16,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(at: '*');
         $middleware->append(SecurityHeaders::class);
         $middleware->validateCsrfTokens(except: [
             'webhook/whatsapp',
         ]);
         $middleware->alias([
-            'role' => EnsureUserRole::class,
-            'active' => EnsureUserIsActive::class,
+            'role' => \App\Http\Middleware\EnsureUserRole::class,
+            'active' => \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -59,6 +59,7 @@
             showSuccessModal: false,
             showCancelModal: false,
             cancelling: false,
+            copiedUrl: false,
             paidMeta: { nominalDp: cfg.nominalDp, paidAt: cfg.paidAt },
             toast: { show: false, type: 'info', message: '', timer: null },
             pollingTimer: null,
@@ -81,7 +82,7 @@
                 document.addEventListener('visibilitychange', () => {
                     if (document.hidden) {
                         this.stopPolling();
-                    } else if (!['selesai', 'batal'].includes(this.statusPesanan)) {
+                    } else if (!this.expired && !['selesai', 'batal'].includes(this.statusPesanan)) {
                         this.cekStatus(this.statusPesanan === 'menunggu_dp');
                         this.startPolling();
                     }
@@ -95,6 +96,7 @@
                         this.sisaTeks = '00:00';
                         this.expired = true;
                         clearInterval(this.countdownTimer);
+                        this.stopPolling();
                         this.cekStatus(true);
                         return;
                     }
@@ -108,8 +110,20 @@
 
             startPolling() {
                 this.stopPolling();
+                if (this.expired || ['selesai', 'batal'].includes(this.statusPesanan)) return;
                 const intervalMs = this.statusPesanan === 'menunggu_dp' ? 3000 : 10000;
                 this.pollingTimer = setInterval(() => this.cekStatus(false), intervalMs);
+            },
+
+            async copyQrisUrl(url) {
+                try {
+                    await navigator.clipboard.writeText(url);
+                    this.copiedUrl = true;
+                    this.showToast('QR Code Image URL Midtrans berhasil disalin! Tempelkan di Simulator Midtrans.', 'success');
+                    setTimeout(() => { this.copiedUrl = false; }, 3000);
+                } catch (e) {
+                    window.prompt('Salin URL Gambar QRIS Midtrans di bawah ini:', url);
+                }
             },
 
             stopPolling() {
@@ -418,6 +432,36 @@
                     <li>Scan QRIS di atas <em>atau</em> klik <strong>Simpan Gambar QRIS</strong> lalu unggah dari galeri pada menu Scan QRIS di aplikasi Anda.</li>
                     <li>Kembali ke halaman ini &mdash; notifikasi <strong>Pembayaran Berhasil</strong> akan langsung muncul otomatis.</li>
                 </ol>
+
+                @if(! config('services.midtrans.is_production') && ! empty($transaksi->qris_url))
+                    <div class="w-full text-left p-3.5 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wide text-amber-900">
+                                Mode Pengujian Sandbox Midtrans
+                            </span>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-semibold">
+                                Otomatis Sembunyi di Production
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-amber-800 leading-relaxed">
+                            QRIS Sandbox tidak dapat dibayar via DANA/e-Wallet asli. Gunakan tombol di bawah untuk menyalin
+                            <strong>QR Code Image URL</strong> resmi Midtrans (bukan hasil scan QR dan bukan link localhost), lalu tempel di Simulator Midtrans.
+                        </p>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button type="button"
+                                    @click="copyQrisUrl(@js($transaksi->qris_url))"
+                                    class="px-3 py-1.5 bg-amber-700 hover:bg-amber-800 text-white rounded-lg text-xs font-semibold">
+                                <span x-text="copiedUrl ? 'URL Tersalin!' : '1. Salin QR Code Image URL'"></span>
+                            </button>
+                            <a href="https://simulator.sandbox.midtrans.com/v2/qris/index"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-400 rounded-lg text-xs font-semibold">
+                                2. Buka Simulator QRIS Midtrans &rarr;
+                            </a>
+                        </div>
+                    </div>
+                @endif
             </div>
         @endif
 

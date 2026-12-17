@@ -1,38 +1,38 @@
 {
   "1": {
-    "image": "/assets/figma/product-sourdough-bread.png",
+    "image": "/images/produk/4.jpg",
     "alt": "Roti Sourdough Klasik berkerak renyah buatan Toko Roti Makmur Sejahtera Abadi"
   },
   "2": {
-    "image": "/assets/figma/product-chocolate-fudge-cake.png",
+    "image": "/images/produk/7.jpg",
     "alt": "Brownies Cokelat Fudge lembut bertabur kacang kenari"
   },
   "3": {
-    "image": "/assets/figma/product-blueberry-muffins.png",
+    "image": "/images/produk/2.jpg",
     "alt": "Muffin Bluberi Segar dengan taburan crumble keemasan"
   },
   "4": {
-    "image": "/assets/products/almond-croissants.png",
+    "image": "/images/produk/6.jpg",
     "alt": "Croissant Almond Renyah berlapis mentega dan irisan almond panggang"
   },
   "5": {
-    "image": "/assets/products/cinnamon-swirl-cookies.png",
+    "image": "/images/produk/9.jpg",
     "alt": "Cookies Kayu Manis berbentuk spiral keemasan"
   },
   "6": {
-    "image": "/assets/products/fruit-tart.png",
+    "image": "/images/produk/10.jpg",
     "alt": "Tart Buah Segar dengan krim vanila dan stroberi bluberi"
   },
   "7": {
-    "image": "/assets/products/roti-sobek-cokelat-keju.png",
+    "image": "/images/produk/1.jpg",
     "alt": "Roti Sobek Cokelat Keju empuk panggang segar"
   },
   "8": {
-    "image": "/assets/products/bolu-gulung-pandan.png",
+    "image": "/images/produk/8.jpg",
     "alt": "Bolu Gulung Pandan Keju lembut khas Toko Roti Makmur"
   },
   "9": {
-    "image": "/assets/figma/promo-celebration-donut.png",
+    "image": "/images/produk/3.jpg",
     "alt": "Donat Bomboloni Selai Berry bertabur gula halus"
   }
 }

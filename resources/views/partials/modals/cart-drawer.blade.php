@@ -43,7 +43,7 @@
             <!-- Empty State -->
             <div x-show="cartDetailedItems.length === 0" class="h-full flex flex-col items-center justify-center text-center py-12">
                 <div class="size-20 rounded-full bg-[#f8f8f8] flex items-center justify-center mb-4">
-                    <img src="/assets/figma/icon-croissant-outline.svg" alt="" class="size-10 invert opacity-40">
+                    <img src="/images/produk/icon-croissant-outline.svg" alt="" class="size-10 invert opacity-40">
                 </div>
                 <p class="type-card-heading text-black">Keranjang Masih Kosong</p>
                 <p class="mt-2 type-body-regular text-[#545454] max-w-xs">
