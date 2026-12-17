@@ -36,9 +36,16 @@ class SendDailySalesRecap extends Command
             ."Omzet Tercatat: Rp ".number_format($omzet, 0, ',', '.')."\n\n"
             ."Sisa Stok Harian:\n{$stokList}";
 
+        $ownerNumber = trim((string) config('services.whatsapp.owner_number', ''));
+        if ($ownerNumber === '') {
+            $this->warn('WHATSAPP_OWNER_NUMBER belum diatur di .env. Rekap harian tidak dikirim.');
+
+            return self::SUCCESS;
+        }
+
         SendWhatsAppJob::dispatch(
             null,
-            config('services.whatsapp.owner_number'),
+            $ownerNumber,
             'rekap_harian',
             $pesan
         );

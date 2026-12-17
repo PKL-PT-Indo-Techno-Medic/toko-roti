@@ -266,8 +266,18 @@ class PublicOrderController extends Controller
         // 8. Pesan WA ke-1: Ringkasan Pesanan, Penerimaan, Cara Bayar DP & Batas Waktu
         $linkLacak = route('lacak.show', $transaksi->kode_tracking);
         $pesanWa = app(WhatsAppMessageFormatter::class)->tagihanDp($transaksi);
+        $normalizedWa = WhatsAppService::normalizePhone((string) $transaksi->pelanggan->no_whatsapp);
 
-        SendWhatsAppJob::dispatch($transaksi->id, $transaksi->pelanggan->no_whatsapp, 'tagihan_dp', $pesanWa);
+        $waLog = WhatsappLog::create([
+            'transaksi_id' => $transaksi->id,
+            'tujuan_nomor' => $normalizedWa,
+            'jenis_pesan' => 'tagihan_dp',
+            'isi_pesan' => $pesanWa,
+            'status_kirim' => 'antrean',
+            'jumlah_percobaan' => 0,
+        ]);
+
+        SendWhatsAppJob::dispatch($transaksi->id, $normalizedWa, 'tagihan_dp', $pesanWa, $waLog->id);
 
         // Mendukung baik form submit normal maupun fetch/AJAX dari Alpine.js
         if ($request->expectsJson()) {

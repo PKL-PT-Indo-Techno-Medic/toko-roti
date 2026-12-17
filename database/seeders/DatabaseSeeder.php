@@ -59,7 +59,7 @@ class DatabaseSeeder extends Seeder
                 true,
                 'Roti manis lembut dengan isian cokelat lumer pilihan.',
                 'Dipanggang segar setiap pagi dengan adonan susu lembut dan isian cokelat pekat yang lumer di dalam.',
-                '/images/produk/1.jpg',
+                '/images/produk/1.png',
                 false,
             ],
             [

@@ -49,18 +49,31 @@ class ProdukRoti extends Model
     {
         if (is_string($this->gambar) && $this->gambar !== '') {
             if (str_starts_with($this->gambar, 'http://')
-                || str_starts_with($this->gambar, 'https://')
-                || str_starts_with($this->gambar, '/')) {
+                || str_starts_with($this->gambar, 'https://')) {
                 return $this->gambar;
             }
 
-            return asset($this->gambar);
+            $relative = ltrim($this->gambar, '/');
+            if (file_exists(public_path($relative))) {
+                return '/'.$relative;
+            }
+
+            $dotPos = strrpos($relative, '.');
+            if ($dotPos !== false) {
+                $base = substr($relative, 0, $dotPos);
+                foreach (['png', 'jpg', 'jpeg', 'webp', 'svg'] as $ext) {
+                    $candidate = "{$base}.{$ext}";
+                    if (file_exists(public_path($candidate))) {
+                        return '/'.$candidate;
+                    }
+                }
+            }
         }
 
         foreach (['jpg', 'jpeg', 'png', 'webp'] as $ext) {
             $relative = "images/produk/{$this->id}.{$ext}";
             if (file_exists(public_path($relative))) {
-                return asset($relative);
+                return '/'.$relative;
             }
         }
 

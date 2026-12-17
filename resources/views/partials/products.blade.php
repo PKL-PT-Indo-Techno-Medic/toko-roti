@@ -184,7 +184,6 @@
                                 class="w-[240px] md:w-[284px] h-[232px] flex items-center justify-center overflow-hidden rounded-xl group cursor-pointer"
                             >
                                 <picture class="w-full h-full flex items-center justify-center">
-                                    <source :srcset="webpSrc(product.image)" type="image/webp">
                                     <img
                                         :src="product.image"
                                         :alt="product.alt"

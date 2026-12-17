@@ -54,7 +54,9 @@
 </div>
 
 <!-- 3. Tabel Pesanan Operasional Lengkap dengan Aksi Cepat -->
-<div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+<div class="bg-white rounded-xl shadow-sm overflow-x-auto"
+     x-data="{ buktiPreviewUrl: null, buktiPreviewInvoice: '' }"
+     @keydown.escape.window="buktiPreviewUrl = null">
     <table class="w-full text-sm text-left">
         <thead class="bg-gray-50 text-xs uppercase text-gray-500 border-b border-[#F2E9E0]">
             <tr>
@@ -140,11 +142,12 @@
                             <div class="font-semibold text-red-600">Sisa: Rp {{ number_format((float) $trx->sisa_tagihan, 0, ',', '.') }}</div>
                         @endif
                         @if($trx->bukti_dp)
-                            <a href="{{ str_starts_with($trx->bukti_dp, 'data:') ? $trx->bukti_dp : asset('storage/'.$trx->bukti_dp) }}"
-                               target="_blank"
-                               class="inline-block text-[#1659A7] underline font-medium">
+                            @php $buktiSrc = str_starts_with($trx->bukti_dp, 'data:') ? $trx->bukti_dp : asset('storage/'.$trx->bukti_dp); @endphp
+                            <button type="button"
+                                    @click="buktiPreviewUrl = @js($buktiSrc); buktiPreviewInvoice = @js($trx->nomor_invoice)"
+                                    class="inline-block text-[#1659A7] underline font-medium cursor-pointer">
                                 Lihat Bukti DP
-                            </a>
+                            </button>
                         @endif
                     </td>
 
@@ -312,6 +315,28 @@
 
     <div class="p-4 border-t border-[#F2E9E0]">
         {{ $pesanans->links() }}
+    </div>
+
+    <!-- Modal Pratinjau Bukti Transfer DP (Mendukung Base64 data: URL & Storage) -->
+    <div x-show="buktiPreviewUrl"
+         x-cloak
+         @click.self="buktiPreviewUrl = null"
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-[#F2E9E0] pb-3">
+                <h3 class="font-bold text-sm text-[#421B11]">
+                    Bukti Transfer DP &bull; <span x-text="buktiPreviewInvoice"></span>
+                </h3>
+                <button type="button"
+                        @click="buktiPreviewUrl = null"
+                        class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold cursor-pointer">
+                    &times;
+                </button>
+            </div>
+            <div class="bg-gray-50 rounded-xl p-2 flex items-center justify-center max-h-[70vh] overflow-auto">
+                <img :src="buktiPreviewUrl" alt="Bukti Transfer DP" class="max-w-full max-h-[65vh] object-contain rounded-lg">
+            </div>
+        </div>
     </div>
 </div>
 @endsection

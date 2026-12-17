@@ -6,6 +6,7 @@ use App\Jobs\SendWhatsAppJob;
 use App\Models\ProdukRoti;
 use App\Models\Transaksi;
 use App\Models\User;
+use App\Models\WhatsappLog;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -307,7 +308,23 @@ class OrderStatusService
                     ->untukStatus($freshTrx, $status, $actorObj, $dpBaruLunas);
 
                 if ($jenisPesan && $isiPesan) {
-                    SendWhatsAppJob::dispatch($freshTrx->id, $nomorWa, $jenisPesan, $isiPesan);
+                    $normalizedPhone = WhatsAppService::normalizePhone($nomorWa);
+                    $waLog = WhatsappLog::create([
+                        'transaksi_id' => $freshTrx->id,
+                        'tujuan_nomor' => $normalizedPhone,
+                        'jenis_pesan' => $jenisPesan,
+                        'isi_pesan' => $isiPesan,
+                        'status_kirim' => 'antrean',
+                        'jumlah_percobaan' => 0,
+                    ]);
+
+                    SendWhatsAppJob::dispatch(
+                        $freshTrx->id,
+                        $normalizedPhone,
+                        $jenisPesan,
+                        $isiPesan,
+                        $waLog->id
+                    );
                 }
             } catch (\Throwable $e) {
                 Log::error('Gagal menyusun atau mendispatch notifikasi WhatsApp', [
