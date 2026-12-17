@@ -6,7 +6,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Stage 2: Runtime Production (PHP 8.2 + Nginx + Supervisor + Ekstensi PostgreSQL/PDF/Excel)
+# Stage 2: Runtime Production Non-Root (UID 1000) untuk Hugging Face Spaces
 FROM php:8.2-fpm
 
 WORKDIR /var/www/html
@@ -30,19 +30,23 @@ RUN apt-get update && apt-get install -y \
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# Buat user non-root UID 1000 sesuai standar keamanan Hugging Face Spaces
+RUN useradd -m -u 1000 user
+
 COPY . .
 COPY --from=frontend /app/public/build ./public/build
 
 RUN composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
 
-COPY docker/nginx.conf /etc/nginx/sites-available/default
+COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-hf.conf
 COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker/start.sh /usr/local/bin/start.sh
 
-# Bersihkan karakter CRLF jika tersimpan dari Windows & beri izin eksekusi
-RUN sed -i 's/\r$//' /usr/local/bin/start.sh && chmod +x /usr/local/bin/start.sh
+RUN sed -i 's/\r$//' /usr/local/bin/start.sh && chmod +x /usr/local/bin/start.sh \
+    && chown -R user:user /var/www/html
 
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+USER user
 
-EXPOSE 10000
+EXPOSE 7860
 CMD ["/usr/local/bin/start.sh"]
