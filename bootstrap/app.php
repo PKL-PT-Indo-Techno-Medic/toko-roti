@@ -23,8 +23,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
-            'role'   => \App\Http\Middleware\EnsureUserRole::class,
-            'active' => \App\Http\Middleware\EnsureUserIsActive::class,
+            'role'    => \App\Http\Middleware\EnsureUserRole::class,
+            'active'  => \App\Http\Middleware\EnsureUserIsActive::class,
+            'nocache' => \App\Http\Middleware\PreventBackHistory::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -49,7 +49,7 @@ Route::get('/media/produk/{produk}', [MediaProdukController::class, 'show'])
     ->name('media.produk');
 
 
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'nocache'])->group(function () {
     Route::get('/dashboard', function (Request $request) {
         return $request->user()?->role === 'admin'
             ? redirect()->route('admin.dashboard')
@@ -61,7 +61,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     // Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-Route::middleware(['auth', 'active', 'role:admin'])
+Route::middleware(['auth', 'active', 'nocache', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -118,18 +118,18 @@ Route::middleware(['auth', 'active', 'role:admin'])
         Route::patch('/pesanan/{transaksi}/pelunasan', [PesananController::class, 'pelunasan'])->name('pesanan.pelunasan');
     });
 
-Route::middleware(['auth', 'active', 'role:kasir'])
+Route::middleware(['auth', 'active', 'nocache', 'role:kasir'])
     ->prefix('kasir')
     ->name('kasir.')
     ->group(function () {
         Route::get('/dashboard', [KasirDashboardController::class, 'index'])->name('dashboard');
     });
 
-Route::middleware(['auth', 'active', 'role:kasir,admin'])->group(function () {
+Route::middleware(['auth', 'active', 'nocache', 'role:kasir,admin'])->group(function () {
     Route::patch('/pesanan/{transaksi}/pelunasan', [PesananController::class, 'pelunasan'])->name('kasir.pesanan.pelunasan');
 });
 
-Route::middleware(['auth', 'active', 'role:kasir'])
+Route::middleware(['auth', 'active', 'nocache', 'role:kasir'])
     ->prefix('operasional')
     ->name('operasional.')
     ->group(function () {
@@ -137,7 +137,7 @@ Route::middleware(['auth', 'active', 'role:kasir'])
         Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
     });
 
-Route::middleware(['auth', 'active', 'role:admin,kasir'])
+Route::middleware(['auth', 'active', 'nocache', 'role:admin,kasir'])
     ->prefix('operasional')
     ->name('operasional.')
     ->group(function () {
