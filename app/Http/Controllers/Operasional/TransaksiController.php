@@ -22,8 +22,9 @@ class TransaksiController extends Controller
 
     public function index(Request $request): View
     {
+        $statusOptions = Transaksi::statusFilterOptions();
+        $selectedStatus = (string) $request->query('status', $request->query('status_pesanan', ''));
         $search = trim((string) $request->query('q', ''));
-        $status = $request->query('status');
         $tipe = $request->query('tipe');
 
         $transaksis = Transaksi::query()
@@ -38,7 +39,7 @@ class TransaksiController extends Controller
                         });
                 });
             })
-            ->when(in_array($status, ['menunggu_dp', 'masuk_antrean', 'diproses', 'siap_diambil', 'dikirim', 'selesai', 'batal'], true), fn ($q) => $q->where('status_pesanan', $status))
+            ->when($selectedStatus !== '' && array_key_exists($selectedStatus, $statusOptions), fn ($q) => $q->where('status_pesanan', $selectedStatus))
             ->when(in_array($tipe, ['langsung', 'preorder', 'kurir'], true), fn ($q) => $q->where('tipe_pesanan', $tipe))
             ->latest('id')
             ->paginate(15)
@@ -46,8 +47,10 @@ class TransaksiController extends Controller
 
         return view('operasional.transaksi.index', [
             'transaksis' => $transaksis,
+            'statusOptions' => $statusOptions,
+            'selectedStatus' => $selectedStatus,
             'search' => $search,
-            'status' => $status,
+            'status' => $selectedStatus,
             'tipe' => $tipe,
         ]);
     }

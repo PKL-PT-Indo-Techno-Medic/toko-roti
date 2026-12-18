@@ -12,7 +12,11 @@ class PesananController extends Controller
 {
     public function index(Request $request)
     {
-        $statusAktif = (string) $request->query('status', '');
+        $statusOptions = Transaksi::statusFilterOptions();
+        $selectedStatus = (string) $request->query('status', $request->query('status_pesanan', ''));
+        $statusAktif = ($selectedStatus !== '' && array_key_exists($selectedStatus, $statusOptions))
+            ? $selectedStatus
+            : '';
         $search = trim((string) $request->query('search', ''));
         $tipe = (string) $request->query('tipe_pesanan', '');
 
@@ -60,6 +64,8 @@ class PesananController extends Controller
             'pesanans',
             'statusCounts',
             'statusAktif',
+            'statusOptions',
+            'selectedStatus',
             'search',
             'tipe'
         ));

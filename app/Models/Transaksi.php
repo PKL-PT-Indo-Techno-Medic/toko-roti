@@ -77,4 +77,17 @@ class Transaksi extends Model
     {
         return $this->hasMany(WhatsappLog::class, 'transaksi_id');
     }
+
+    public static function statusFilterOptions(): array
+    {
+        return [
+            'menunggu_dp'   => 'Menunggu Pembayaran DP',
+            'masuk_antrean' => 'Masuk Antrean Dapur',
+            'diproses'      => 'Sedang Dibuat / Baking',
+            'siap_diambil'  => 'Ready / Siap Diambil',
+            'dikirim'       => 'Sedang Diantar Kurir',
+            'selesai'       => 'Selesai',
+            'batal'         => 'Dibatalkan',
+        ];
+    }
 }

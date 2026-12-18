@@ -28,15 +28,15 @@
                     placeholder="Cari nomor invoice, nama pelanggan, atau WA..."
                     class="flex-1 min-w-[220px] rounded-lg border-gray-300 text-sm focus:border-[#421b11] focus:ring-[#421b11]"
                 >
-                <select name="status" class="rounded-lg border-gray-300 text-sm">
+                <select name="status"
+                        class="border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1659A7]/30 focus:border-[#1659A7]">
                     <option value="">Semua Status</option>
-                    <option value="menunggu_dp" @selected($status === 'menunggu_dp')>Menunggu DP</option>
-                    <option value="masuk_antrean" @selected($status === 'masuk_antrean')>Masuk Antrean</option>
-                    <option value="diproses" @selected($status === 'diproses')>Diproses</option>
-                    <option value="siap_diambil" @selected($status === 'siap_diambil')>Siap Diambil</option>
-                    <option value="dikirim" @selected($status === 'dikirim')>Sedang Diantar</option>
-                    <option value="selesai" @selected($status === 'selesai')>Selesai</option>
-                    <option value="batal" @selected($status === 'batal')>Dibatalkan</option>
+
+                    @foreach($statusOptions as $kode => $label)
+                        <option value="{{ $kode }}" @selected($selectedStatus === $kode)>
+                            {{ $label }}
+                        </option>
+                    @endforeach
                 </select>
                 <select name="tipe" class="rounded-lg border-gray-300 text-sm">
                     <option value="">Semua Tipe</option>
@@ -45,7 +45,7 @@
                     <option value="kurir" @selected($tipe === 'kurir')>Kurir</option>
                 </select>
                 <button type="submit" class="px-4 py-2 rounded-lg bg-[#421b11] text-white text-sm font-semibold">Filter</button>
-                @if ($search !== '' || $status || $tipe)
+                @if ($search !== '' || $selectedStatus !== '' || $tipe)
                     <a href="{{ route('operasional.transaksi.index') }}" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 text-sm font-medium">Reset</a>
                 @endif
             </form>
@@ -85,7 +85,7 @@
                                         Rp {{ number_format($trx->total_harga, 0, ',', '.') }}
                                     </td>
                                     <td class="px-4 py-3 text-center whitespace-nowrap">
-                                        <x-order-status-badge :status="$trx->status_pesanan" :metode="$trx->metode_pengiriman ?? 'ambil_toko'" />
+                                        <x-status-badge :status="$trx->status_pesanan" :metode="$trx->metode_pengiriman ?? 'ambil_toko'" />
                                     </td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
                                         <a href="{{ route('operasional.transaksi.show', $trx) }}" class="text-sm font-medium text-[#f85322] hover:underline">

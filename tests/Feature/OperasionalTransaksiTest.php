@@ -165,4 +165,61 @@ class OperasionalTransaksiTest extends TestCase
 
         $this->assertSame(8, $produk->fresh()->stok_harian);
     }
+
+    public function test_status_filter_uses_master_options_on_operasional_and_admin_pesanan(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
+        $diproses = Transaksi::create([
+            'nomor_invoice' => 'INV-20261218-3001',
+            'user_id' => $admin->id,
+            'tipe_pesanan' => 'preorder',
+            'status_pesanan' => 'diproses',
+            'metode_pembayaran' => 'qris',
+            'total_item' => 1,
+            'total_harga' => 15000,
+            'nominal_bayar' => 15000,
+            'kembalian' => 0,
+        ]);
+
+        $selesai = Transaksi::create([
+            'nomor_invoice' => 'INV-20261218-3002',
+            'user_id' => $admin->id,
+            'tipe_pesanan' => 'langsung',
+            'status_pesanan' => 'selesai',
+            'metode_pembayaran' => 'tunai',
+            'total_item' => 1,
+            'total_harga' => 10000,
+            'nominal_bayar' => 10000,
+            'kembalian' => 0,
+        ]);
+
+        $response = $this->actingAs($admin)->get('/operasional/transaksi?status=diproses');
+        $response->assertOk()
+            ->assertSee('INV-20261218-3001')
+            ->assertDontSee('INV-20261218-3002');
+
+        foreach (Transaksi::statusFilterOptions() as $label) {
+            $response->assertSee($label);
+        }
+
+        // Mendukung fallback query ?status_pesanan= dan mengabaikan status tidak valid
+        $this->actingAs($admin)
+            ->get('/operasional/transaksi?status_pesanan=diproses')
+            ->assertOk()
+            ->assertSee('INV-20261218-3001')
+            ->assertDontSee('INV-20261218-3002');
+
+        $this->actingAs($admin)
+            ->get('/operasional/transaksi?status=tidak_valid')
+            ->assertOk()
+            ->assertSee('INV-20261218-3001')
+            ->assertSee('INV-20261218-3002');
+
+        $this->actingAs($admin)
+            ->get('/admin/pesanan?status_pesanan=diproses')
+            ->assertOk()
+            ->assertSee('INV-20261218-3001')
+            ->assertDontSee('INV-20261218-3002');
+    }
 }
