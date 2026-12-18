@@ -232,9 +232,6 @@
                                 <div class="font-semibold text-[#290F0A] truncate">{{ auth()->user()->name }}</div>
                                 <div class="text-[11px] text-[#8D6E5F] uppercase">{{ auth()->user()->role }}</div>
                             </div>
-                            <a href="{{ route('operasional.pos.create') }}" class="block px-3 py-2 mt-1 rounded-xl text-[#421B11] hover:bg-[#FAF1E8] font-medium">
-                                Buka POS Kasir
-                            </a>
                             <a href="{{ route('profile.edit') }}" class="block px-3 py-2 rounded-xl text-[#421B11] hover:bg-[#FAF1E8]">
                                 Ubah Kata Sandi
                             </a>

@@ -100,7 +100,7 @@ class OrderStatusService
             $lockedTrx->status_pesanan = $statusBaru;
             $lockedTrx->save();
 
-            Log::info('Status pesanan diperbarui', [
+            $this->safeLog('info', 'Status pesanan diperbarui', [
                 'transaksi_id'      => $lockedTrx->id,
                 'nomor_invoice'     => $lockedTrx->nomor_invoice,
                 'metode_pengiriman' => $metode,
@@ -163,7 +163,7 @@ class OrderStatusService
 
             $lockedTrx->save();
 
-            Log::info('DP Lunas terkonfirmasi secara ketat', [
+            $this->safeLog('info', 'DP Lunas terkonfirmasi secara ketat', [
                 'transaksi_id'            => $lockedTrx->id,
                 'nomor_invoice'           => $lockedTrx->nomor_invoice,
                 'midtrans_transaction_id' => $lockedTrx->midtrans_transaction_id,
@@ -220,7 +220,7 @@ class OrderStatusService
             $lockedTrx->info_operasional = 'Pembayaran dibatalkan oleh pelanggan (keranjang dipulihkan)';
             $lockedTrx->save();
 
-            Log::info('Pembayaran DP dibatalkan mandiri oleh pelanggan', [
+            $this->safeLog('info', 'Pembayaran DP dibatalkan mandiri oleh pelanggan', [
                 'transaksi_id' => $lockedTrx->id,
                 'nomor_invoice' => $lockedTrx->nomor_invoice,
             ]);
@@ -265,7 +265,7 @@ class OrderStatusService
             $lockedTrx->user_id = $lockedTrx->user_id ?? $actor->id;
             $lockedTrx->save();
 
-            Log::info('Pelunasan dan penyelesaian pesanan berhasil', [
+            $this->safeLog('info', 'Pelunasan dan penyelesaian pesanan berhasil', [
                 'transaksi_id' => $lockedTrx->id,
                 'actor_id'     => $actor->id,
                 'konteks'      => $konteks,
@@ -327,12 +327,21 @@ class OrderStatusService
                     );
                 }
             } catch (\Throwable $e) {
-                Log::error('Gagal menyusun atau mendispatch notifikasi WhatsApp', [
+                $this->safeLog('error', 'Gagal menyusun atau mendispatch notifikasi WhatsApp', [
                     'transaksi_id' => $transaksiId,
                     'status' => $status,
                     'error' => $e->getMessage(),
                 ]);
             }
         });
+    }
+
+    private function safeLog(string $level, string $message, array $context = []): void
+    {
+        try {
+            Log::log($level, $message, $context);
+        } catch (\Throwable $e) {
+            error_log("[{$level}] {$message} ".json_encode($context));
+        }
     }
 }

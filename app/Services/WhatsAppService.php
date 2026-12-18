@@ -55,7 +55,8 @@ class WhatsAppService
                 'Authorization' => $token,
             ])
                 ->acceptJson()
-                ->timeout(15)
+                ->connectTimeout(3)
+                ->timeout(6)
                 ->post($url, [
                     'target' => $normalized,
                     'message' => $message,

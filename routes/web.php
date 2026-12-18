@@ -129,13 +129,18 @@ Route::middleware(['auth', 'active', 'role:kasir,admin'])->group(function () {
     Route::patch('/pesanan/{transaksi}/pelunasan', [PesananController::class, 'pelunasan'])->name('kasir.pesanan.pelunasan');
 });
 
-Route::middleware(['auth', 'active', 'role:admin,kasir'])
+Route::middleware(['auth', 'active', 'role:kasir'])
     ->prefix('operasional')
     ->name('operasional.')
     ->group(function () {
         Route::get('/pos', [PosController::class, 'create'])->name('pos.create');
         Route::post('/pos', [PosController::class, 'store'])->name('pos.store');
+    });
 
+Route::middleware(['auth', 'active', 'role:admin,kasir'])
+    ->prefix('operasional')
+    ->name('operasional.')
+    ->group(function () {
         Route::get('/transaksi', [OperasionalTransaksiController::class, 'index'])->name('transaksi.index');
         Route::get('/transaksi/{transaksi}', [OperasionalTransaksiController::class, 'show'])->name('transaksi.show');
         Route::get('/transaksi/{transaksi}/pdf', [OperasionalTransaksiController::class, 'pdf'])->name('transaksi.pdf');

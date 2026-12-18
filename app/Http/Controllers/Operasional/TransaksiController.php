@@ -88,8 +88,11 @@ class TransaksiController extends Controller
             : $pdf->stream($filename);
     }
 
-    public function updateStatus(UpdateStatusTransaksiRequest $request, Transaksi $transaksi, OrderStatusService $orderStatusService): RedirectResponse
-    {
+    public function updateStatus(
+        UpdateStatusTransaksiRequest $request,
+        Transaksi $transaksi,
+        OrderStatusService $orderStatusService
+    ): RedirectResponse {
         $validated = $request->validated();
 
         try {
@@ -97,7 +100,7 @@ class TransaksiController extends Controller
                 $transaksi,
                 $validated['status_pesanan'],
                 $request->user(),
-                'kasir', // Menandai bahwa aksi dilakukan dari panel Kasir/Operasional
+                $request->user()->role,
                 $validated['waktu_ambil'] ?? null,
                 $validated['info_operasional'] ?? null
             );
@@ -105,14 +108,22 @@ class TransaksiController extends Controller
             return redirect()
                 ->route('operasional.transaksi.show', $transaksi)
                 ->with('error', collect($e->errors())->flatten()->first() ?? 'Perubahan status tidak valid.');
+        } catch (\Throwable $e) {
+            error_log('Gagal updateStatus transaksi #'.$transaksi->id.': '.$e->getMessage());
+
+            return redirect()
+                ->route('operasional.transaksi.show', $transaksi)
+                ->with('error', 'Terjadi kendala saat memperbarui status pesanan: '.$e->getMessage());
         }
 
         $message = match ($updated->status_pesanan) {
-            'siap_diambil' => "Status {$updated->nomor_invoice} diubah menjadi Siap Diambil dan notifikasi WhatsApp dijadwalkan.",
-            'dikirim' => "Status {$updated->nomor_invoice} diubah menjadi Sedang Diantar dan notifikasi WhatsApp dijadwalkan.",
-            'selesai' => "Pesanan {$updated->nomor_invoice} ditandai Selesai.",
-            'batal' => "Pesanan {$updated->nomor_invoice} dibatalkan dan stok harian produk berhasil dipulihkan.",
-            default => "Status pesanan {$updated->nomor_invoice} berhasil diperbarui.",
+            'masuk_antrean' => "Status {$updated->nomor_invoice} masuk ke Antrean Dapur dan notifikasi WhatsApp dikirim.",
+            'diproses'      => "Status {$updated->nomor_invoice} diubah menjadi Sedang Dibuat / Baking dan notifikasi WhatsApp dikirim.",
+            'siap_diambil'  => "Status {$updated->nomor_invoice} diubah menjadi Siap Diambil dan notifikasi WhatsApp dikirim.",
+            'dikirim'       => "Status {$updated->nomor_invoice} diubah menjadi Sedang Diantar dan notifikasi WhatsApp dikirim.",
+            'selesai'       => "Pesanan {$updated->nomor_invoice} ditandai Selesai.",
+            'batal'         => "Pesanan {$updated->nomor_invoice} dibatalkan dan stok harian produk berhasil dipulihkan.",
+            default         => "Status pesanan {$updated->nomor_invoice} berhasil diperbarui.",
         };
 
         return redirect()
