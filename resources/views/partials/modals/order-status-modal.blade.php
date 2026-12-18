@@ -22,7 +22,7 @@
             type="button"
             @click="closeStatusModal()"
             aria-label="Tutup cek status pesanan"
-            class="absolute top-4 right-4 size-[44px] rounded-full bg-[#f8f8f8] hover:bg-[#eeeeec] text-black inline-flex items-center justify-center text-xl cursor-pointer"
+            class="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#F5EFEA] hover:bg-[#EAE0D7] text-[#3B1E0E] flex items-center justify-center text-xl font-medium cursor-pointer transition-colors"
         >
             &times;
         </button>
@@ -62,7 +62,7 @@
                 <button
                     type="button"
                     @click="statusSearchCode = code; lookupOrderStatus()"
-                    class="min-h-[32px] px-3 rounded-full bg-[#f8f8f8] hover:bg-[#eeeeec] text-[#421b11] font-medium border border-black/10 cursor-pointer"
+                    class="min-h-[32px] px-3 rounded-full bg-[#F5EFEA] hover:bg-[#EAE0D7] text-[#4A2C1D] font-medium cursor-pointer"
                     x-text="code"
                 ></button>
             </template>

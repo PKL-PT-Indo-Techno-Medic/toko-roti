@@ -22,7 +22,7 @@
             type="button"
             @click="closeProductDetail()"
             aria-label="Tutup detail produk"
-            class="absolute top-4 right-4 size-[44px] rounded-full bg-[#f8f8f8] hover:bg-[#eeeeec] text-black inline-flex items-center justify-center text-xl font-medium cursor-pointer transition-colors"
+            class="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#F5EFEA] hover:bg-[#EAE0D7] text-[#3B1E0E] flex items-center justify-center text-xl font-medium cursor-pointer transition-colors"
         >
             &times;
         </button>
@@ -80,13 +80,13 @@
                     </div>
 
                     <div class="pt-2 flex flex-wrap items-center gap-3">
-                        <div class="inline-flex items-center rounded-[100px] border border-black/15 bg-[#f8f8f8] h-[48px] px-1.5">
+                        <div class="inline-flex items-center bg-[#F5EFEA] rounded-full p-1 gap-1">
                             <button
                                 type="button"
                                 @click="decrementDetailQty()"
                                 :disabled="!isProductAvailable(selectedProduct) || detailQty <= 1"
                                 aria-label="Kurangi jumlah"
-                                class="size-[40px] rounded-full inline-flex items-center justify-center text-lg font-semibold text-black hover:bg-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                                class="w-8 h-8 rounded-full bg-white hover:bg-[#FFEDE6] text-[#3B1E0E] shadow-sm inline-flex items-center justify-center text-lg font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                             >
                                 &minus;
                             </button>
@@ -96,7 +96,7 @@
                                 @click="incrementDetailQty()"
                                 :disabled="!isProductAvailable(selectedProduct)"
                                 aria-label="Tambah jumlah"
-                                class="size-[40px] rounded-full inline-flex items-center justify-center text-lg font-semibold text-black hover:bg-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                                class="w-8 h-8 rounded-full bg-white hover:bg-[#FFEDE6] text-[#3B1E0E] shadow-sm inline-flex items-center justify-center text-lg font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                             >
                                 +
                             </button>
@@ -106,8 +106,8 @@
                             type="button"
                             :disabled="!isProductAvailable(selectedProduct)"
                             @click="addFromDetail()"
-                            class="flex-1 min-h-[48px] px-6 rounded-[100px] type-control inline-flex items-center justify-center transition-colors"
-                            :class="isProductAvailable(selectedProduct) ? 'bg-[#f85322] hover:bg-[#e14416] text-white cursor-pointer' : 'bg-[#eeeeec] text-[#545454] cursor-not-allowed'"
+                            class="flex-1 min-h-[48px] px-6 rounded-full type-control inline-flex items-center justify-center transition-all"
+                            :class="isProductAvailable(selectedProduct) ? 'bg-[#F9571D] hover:bg-[#E04812] text-white font-semibold shadow-sm hover:shadow-md cursor-pointer' : 'bg-[#eeeeec] text-[#545454] cursor-not-allowed'"
                         >
                             <span x-text="isProductAvailable(selectedProduct) ? 'Tambah ke Keranjang' : 'Habis'"></span>
                         </button>

@@ -21,7 +21,7 @@
                         :aria-selected="(activeCategory === cat.id).toString()"
                         @click="selectCategory(cat.id)"
                         class="h-[46px] px-[20px] rounded-[23px] type-control transition-colors cursor-pointer whitespace-nowrap"
-                        :class="activeCategory === cat.id ? 'bg-[#421b11] text-white' : 'bg-[#f8f8f8] text-black hover:bg-[#eeeeec]'"
+                        :class="activeCategory === cat.id ? 'bg-[#3B1E0E] text-white shadow-sm' : 'bg-[#F5EFEA] hover:bg-[#EAE0D7] text-[#4A2C1D]'"
                         x-text="cat.nama_kategori"
                     ></button>
                 </template>
@@ -204,16 +204,16 @@
                                     type="button"
                                     :disabled="!isProductAvailable(product)"
                                     @click="addToCart(product, 1)"
-                                    class="min-h-[52px] px-[20px] rounded-[100px] type-control transition-all inline-flex items-center justify-center gap-2"
+                                    class="min-h-[52px] px-[20px] rounded-full type-control transition-all inline-flex items-center justify-center gap-2"
                                     :class="!isProductAvailable(product)
                                         ? 'w-[208px] bg-[#eeeeec] text-[#545454] opacity-75 cursor-not-allowed'
-                                        : 'w-[208px] bg-white text-black hover:bg-[#421b11] hover:text-white cursor-pointer active:scale-[0.99]'"
+                                        : 'w-[208px] bg-[#F9571D] hover:bg-[#E04812] text-white font-semibold shadow-sm hover:shadow-md cursor-pointer active:scale-[0.99]'"
                                 >
                                     <span x-text="isProductAvailable(product) ? (productStatus(product) === 'perlu_dibuat' ? '+ Keranjang (PO)' : '+ Keranjang') : 'Habis'"></span>
                                     <span
                                         x-show="getCartQty(product.id) > 0"
                                         x-cloak
-                                        class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[12px] font-semibold bg-[#f85322] text-white"
+                                        class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[12px] font-semibold bg-white text-[#F9571D]"
                                         x-text="getCartQty(product.id)"
                                     ></span>
                                 </button>
@@ -258,7 +258,7 @@
                     @click="openCartDrawer()"
                     :aria-label="'Buka keranjang belanja, ' + cartTotalItems + ' item'"
                     title="Buka Keranjang Belanja"
-                    class="relative min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full border border-[#421b11]/20 text-[#421b11] hover:bg-[#421b11] hover:text-white transition-colors cursor-pointer"
+                    class="relative min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full bg-[#F5EFEA] hover:bg-[#3B1E0E] text-[#3B1E0E] hover:text-white transition-colors cursor-pointer"
                 >
                     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="9" cy="20" r="1.5"/>

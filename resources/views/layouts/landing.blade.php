@@ -21,7 +21,7 @@
         body { font-family: 'Poppins', system-ui, -apple-system, sans-serif; color: #333333; }
     </style>
 </head>
-<body class="bg-white text-black antialiased selection:bg-[#f85322] selection:text-white">
+<body class="landing-borderless bg-white text-black antialiased selection:bg-[#f85322] selection:text-white">
     <a href="#konten-utama" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-full focus:bg-[#fafa96] focus:text-black focus:font-semibold">
         Langsung ke konten utama
     </a>

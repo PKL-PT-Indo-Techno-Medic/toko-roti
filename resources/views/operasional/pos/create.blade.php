@@ -122,9 +122,9 @@
                                         <p class="text-xs text-gray-500" x-text="formatRp(item.harga) + ' x ' + item.qty"></p>
                                     </div>
                                     <div class="flex items-center gap-1.5 shrink-0">
-                                        <button type="button" @click="updateQty(item.id, -1)" class="size-7 rounded bg-white border border-gray-200 font-semibold text-sm">&minus;</button>
+                                        <button type="button" @click="updateQty(item.id, -1)" class="size-7 rounded-full bg-white hover:bg-[#FFEDE6] text-[#3B1E0E] shadow-sm font-semibold text-sm">&minus;</button>
                                         <span class="w-6 text-center text-sm font-semibold" x-text="item.qty"></span>
-                                        <button type="button" @click="updateQty(item.id, 1)" class="size-7 rounded bg-white border border-gray-200 font-semibold text-sm">+</button>
+                                        <button type="button" @click="updateQty(item.id, 1)" class="size-7 rounded-full bg-white hover:bg-[#FFEDE6] text-[#3B1E0E] shadow-sm font-semibold text-sm">+</button>
                                     </div>
                                 </div>
                             </template>

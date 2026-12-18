@@ -458,7 +458,7 @@
                             <a href="https://simulator.sandbox.midtrans.com/v2/qris/index"
                                target="_blank"
                                rel="noopener noreferrer"
-                               class="px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-400 rounded-lg text-xs font-semibold">
+                               class="px-3 py-1.5 bg-amber-200/70 hover:bg-amber-200 text-amber-950 rounded-lg text-xs font-semibold">
                                 2. Buka Simulator QRIS Midtrans &rarr;
                             </a>
                         </div>
@@ -505,7 +505,7 @@
             <button type="button"
                     @click="showCancelModal = true"
                     x-bind:disabled="expired || cancelling"
-                    class="shrink-0 px-4 py-2 rounded-lg border border-red-300 text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-xs font-semibold">
+                    class="shrink-0 px-4 py-2 rounded-lg bg-red-100/80 hover:bg-red-200/80 text-red-700 disabled:opacity-50 text-xs font-semibold">
                 Batalkan Pembayaran
             </button>
         </div>

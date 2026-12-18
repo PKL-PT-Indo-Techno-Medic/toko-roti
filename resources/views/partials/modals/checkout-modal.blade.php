@@ -60,7 +60,7 @@
                         <button
                             type="button"
                             @click="addToCart(quick, 1)"
-                            class="min-h-[44px] p-3 rounded-[12px] bg-white border border-black/10 hover:border-[#f85322] text-left flex items-center gap-3 cursor-pointer transition-colors"
+                            class="min-h-[44px] p-3 rounded-[12px] bg-white hover:bg-[#FFEDE6] shadow-sm text-left flex items-center gap-3 cursor-pointer transition-colors"
                         >
                             <img :src="quick.gambar_url || quick.gambar || quick.image" :alt="quick.alt || quick.nama_produk" width="40" height="40" loading="lazy" decoding="async" class="w-10 h-10 rounded-lg object-cover shrink-0">
                             <div class="min-w-0">
@@ -119,8 +119,8 @@
                             <button
                                 type="button"
                                 @click="checkoutForm.metode_pengiriman = 'ambil_toko'"
-                                class="min-h-[54px] px-4 py-3 rounded-[14px] border text-left transition-colors cursor-pointer"
-                                :class="checkoutForm.metode_pengiriman === 'ambil_toko' ? 'bg-[#421b11] text-white border-[#421b11]' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec]'"
+                                class="min-h-[54px] px-4 py-3 rounded-[14px] text-left transition-colors cursor-pointer"
+                                :class="checkoutForm.metode_pengiriman === 'ambil_toko' ? 'bg-[#3B1E0E] text-white shadow-sm' : 'bg-[#F5EFEA] text-[#4A2C1D] hover:bg-[#EAE0D7]'"
                             >
                                 <span class="block text-[15px] font-semibold">Ambil di Toko</span>
                                 <span class="block text-[12px] opacity-80">Jadwal siap dikonfirmasi kasir via WA</span>
@@ -128,8 +128,8 @@
                             <button
                                 type="button"
                                 @click="checkoutForm.metode_pengiriman = 'diantar'"
-                                class="min-h-[54px] px-4 py-3 rounded-[14px] border text-left transition-colors cursor-pointer"
-                                :class="checkoutForm.metode_pengiriman === 'diantar' ? 'bg-[#421b11] text-white border-[#421b11]' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec]'"
+                                class="min-h-[54px] px-4 py-3 rounded-[14px] text-left transition-colors cursor-pointer"
+                                :class="checkoutForm.metode_pengiriman === 'diantar' ? 'bg-[#3B1E0E] text-white shadow-sm' : 'bg-[#F5EFEA] text-[#4A2C1D] hover:bg-[#EAE0D7]'"
                             >
                                 <span class="block text-[15px] font-semibold">Diantar Kurir</span>
                                 <span class="block text-[12px] opacity-80">Kirim langsung ke alamat Anda</span>
@@ -174,16 +174,16 @@
                             <button
                                 type="button"
                                 @click="onPaymentMethodChange('qris')"
-                                class="min-h-[46px] px-3 rounded-[12px] border text-[14px] font-semibold transition-colors cursor-pointer"
-                                :class="checkoutForm.metode_pembayaran === 'qris' ? 'bg-[#f85322] text-white border-[#f85322]' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec]'"
+                                class="min-h-[46px] px-3 rounded-[12px] text-[14px] font-semibold transition-colors cursor-pointer"
+                                :class="checkoutForm.metode_pembayaran === 'qris' ? 'bg-[#F9571D] text-white shadow-sm' : 'bg-[#F5EFEA] text-[#4A2C1D] hover:bg-[#EAE0D7]'"
                             >
                                 QRIS
                             </button>
                             <button
                                 type="button"
                                 @click="onPaymentMethodChange('transfer')"
-                                class="min-h-[46px] px-3 rounded-[12px] border text-[14px] font-semibold transition-colors cursor-pointer"
-                                :class="checkoutForm.metode_pembayaran === 'transfer' ? 'bg-[#f85322] text-white border-[#f85322]' : 'bg-[#f8f8f8] text-black border-black/15 hover:bg-[#eeeeec]'"
+                                class="min-h-[46px] px-3 rounded-[12px] text-[14px] font-semibold transition-colors cursor-pointer"
+                                :class="checkoutForm.metode_pembayaran === 'transfer' ? 'bg-[#F9571D] text-white shadow-sm' : 'bg-[#F5EFEA] text-[#4A2C1D] hover:bg-[#EAE0D7]'"
                             >
                                 Transfer Bank
                             </button>
@@ -256,7 +256,7 @@
                         <button
                             type="submit"
                             :disabled="checkoutLoading"
-                            class="w-full min-h-[54px] px-6 rounded-[100px] bg-[#f85322] hover:bg-[#e14416] disabled:opacity-65 text-white type-control inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-wait"
+                            class="w-full min-h-[54px] px-6 rounded-full bg-[#F9571D] hover:bg-[#E04812] disabled:opacity-65 text-white font-semibold shadow-sm hover:shadow-md type-control inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-wait"
                         >
                             <svg x-show="checkoutLoading" x-cloak class="animate-spin size-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                 <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-25"/>

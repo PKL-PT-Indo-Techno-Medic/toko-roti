@@ -22,7 +22,7 @@
             type="button"
             @click="closeInvoiceModal()"
             aria-label="Tutup invoice pesanan"
-            class="print:hidden absolute top-4 right-4 size-[44px] rounded-full bg-[#f8f8f8] hover:bg-[#eeeeec] text-black inline-flex items-center justify-center text-xl cursor-pointer"
+            class="print:hidden absolute top-4 right-4 w-9 h-9 rounded-full bg-[#F5EFEA] hover:bg-[#EAE0D7] text-[#3B1E0E] flex items-center justify-center text-xl font-medium cursor-pointer transition-colors"
         >
             &times;
         </button>
@@ -122,14 +122,14 @@
                     <button
                         type="button"
                         @click="printInvoice()"
-                        class="min-h-[44px] px-5 rounded-[100px] border border-[#421b11] text-[#421b11] hover:bg-[#421b11] hover:text-white text-[14px] font-semibold cursor-pointer transition-colors"
+                        class="min-h-[44px] px-5 rounded-full bg-[#F5EFEA] hover:bg-[#3B1E0E] text-[#3B1E0E] hover:text-white text-[14px] font-semibold cursor-pointer transition-colors"
                     >
                         Cetak Struk / Invoice
                     </button>
                     <button
                         type="button"
                         @click="openTrackFromInvoice()"
-                        class="min-h-[48px] px-6 rounded-[100px] bg-[#f85322] hover:bg-[#e14416] text-white type-control cursor-pointer transition-colors"
+                        class="min-h-[48px] px-6 rounded-full bg-[#F9571D] hover:bg-[#E04812] text-white font-semibold shadow-sm hover:shadow-md type-control cursor-pointer transition-all"
                     >
                         Lacak Status Pesanan
                     </button>

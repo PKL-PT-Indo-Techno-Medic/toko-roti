@@ -52,7 +52,7 @@
                 <a
                     href="#katalog"
                     @click="closeCartDrawer()"
-                    class="mt-6 min-h-[48px] px-7 rounded-[100px] bg-[#f85322] hover:bg-[#e14416] text-white type-control inline-flex items-center justify-center transition-colors"
+                    class="mt-6 min-h-[48px] px-7 rounded-full bg-[#F9571D] hover:bg-[#E04812] text-white font-semibold shadow-sm hover:shadow-md type-control inline-flex items-center justify-center transition-all"
                 >
                     Lihat Katalog Roti
                 </a>
@@ -86,12 +86,12 @@
                             </p>
 
                             <div class="mt-2.5 flex items-center justify-between gap-2">
-                                <div class="inline-flex items-center rounded-full bg-white border border-black/10 p-0.5">
+                                <div class="inline-flex items-center bg-[#F5EFEA] rounded-full p-1 gap-1">
                                     <button
                                         type="button"
                                         @click="updateCartQty(item.id, -1)"
                                         aria-label="Kurangi kuantitas item"
-                                        class="size-[36px] rounded-full hover:bg-[#f8f8f8] inline-flex items-center justify-center font-semibold cursor-pointer"
+                                        class="w-8 h-8 rounded-full bg-white hover:bg-[#FFEDE6] text-[#3B1E0E] shadow-sm inline-flex items-center justify-center font-semibold cursor-pointer"
                                     >
                                         &minus;
                                     </button>
@@ -101,7 +101,7 @@
                                         @click="updateCartQty(item.id, 1)"
                                         :disabled="(!item.bisa_dibuat_po && item.qty >= item.stok_harian) || item.qty >= 100"
                                         aria-label="Tambah kuantitas item"
-                                        class="size-[36px] rounded-full hover:bg-[#f8f8f8] inline-flex items-center justify-center font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                        class="w-8 h-8 rounded-full bg-white hover:bg-[#FFEDE6] text-[#3B1E0E] shadow-sm inline-flex items-center justify-center font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                     >
                                         +
                                     </button>
@@ -141,7 +141,7 @@
                 type="button"
                 :disabled="cartDetailedItems.length === 0"
                 @click="openCheckoutModal()"
-                class="w-full min-h-[54px] px-6 rounded-[100px] bg-[#f85322] hover:bg-[#e14416] disabled:bg-[#eeeeec] disabled:text-[#545454] text-white type-control transition-colors cursor-pointer disabled:cursor-not-allowed"
+                class="w-full min-h-[54px] px-6 rounded-full bg-[#F9571D] hover:bg-[#E04812] disabled:bg-[#eeeeec] disabled:text-[#545454] text-white font-semibold shadow-sm hover:shadow-md type-control transition-all cursor-pointer disabled:cursor-not-allowed"
             >
                 Lanjut ke Checkout
             </button>

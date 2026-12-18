@@ -80,8 +80,23 @@
     }
 
     button,
+    [type='button'],
+    [type='submit'],
+    [type='reset'],
+    [role='button'] {
+        border: 0 !important;
+        border-width: 0 !important;
+    }
+
+    button,
+    [type='button'],
     [type='submit'] {
-        @apply font-medium;
+        @apply font-medium transition-all duration-200 active:scale-[0.98];
+    }
+
+    button:focus-visible,
+    a:focus-visible {
+        @apply outline-none ring-2 ring-offset-2 ring-[#F9571D]/40;
     }
 
     h1 {
@@ -109,6 +124,12 @@
         outline: 2px solid var(--action-orange);
         outline-offset: 3px;
     }
+}
+
+/* Hapus border pada seluruh tautan berbentuk tombol di Landing Page */
+.landing-borderless a,
+.landing-borderless button {
+    border: 0 !important;
 }
 
 /* Kelas bantuan khusus Hero & Product Title */

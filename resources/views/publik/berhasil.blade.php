@@ -126,7 +126,7 @@
             Cetak / Simpan PDF Bukti Transaksi
         </button>
         <a href="{{ route('lacak.show', $transaksi->kode_tracking) }}"
-           class="px-5 py-3 bg-white border hover:bg-gray-50 text-[#333333] rounded-xl font-semibold text-sm text-center">
+           class="px-5 py-3 bg-gray-200/80 hover:bg-gray-200 text-[#333333] rounded-xl font-semibold text-sm text-center">
             Pantau Status Dapur
         </a>
     </div>

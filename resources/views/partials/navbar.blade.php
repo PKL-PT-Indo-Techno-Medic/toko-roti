@@ -44,7 +44,7 @@
             <button
                 type="button"
                 @click="openStatusModal()"
-                class="hidden sm:inline-flex items-center justify-center min-h-[44px] px-[20px] rounded-[100px] border border-[#fff47b] text-[#fff3e7] hover:bg-[#fff47b] hover:text-[#421b11] transition-colors text-[16px] leading-[20px] font-medium tracking-[-0.25px] cursor-pointer whitespace-nowrap"
+                class="hidden sm:inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white font-medium backdrop-blur-sm transition-colors text-[16px] leading-[20px] tracking-[-0.25px] cursor-pointer whitespace-nowrap"
             >
                 Cek Pesanan
             </button>
@@ -55,7 +55,7 @@
                 :aria-expanded="mobileMenuOpen.toString()"
                 aria-controls="mobile-nav-drawer"
                 aria-label="Buka atau tutup menu navigasi"
-                class="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full border border-white/25 text-white hover:border-[#fff47b] hover:text-[#fff47b] transition-colors cursor-pointer"
+                class="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white hover:text-[#fff47b] backdrop-blur-sm transition-colors cursor-pointer"
             >
                 <svg x-show="!mobileMenuOpen" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                     <path d="M4 7h16M4 12h16M4 17h16"/>
@@ -94,7 +94,7 @@
             <button
                 type="button"
                 @click="openStatusModal()"
-                class="min-h-[44px] px-4 rounded-[100px] border border-[#fff47b] text-[#fff3e7] text-[15px] font-medium cursor-pointer hover:bg-[#fff47b] hover:text-[#421b11] transition-colors"
+                class="min-h-[44px] px-4 rounded-full bg-white/15 hover:bg-white/25 text-white text-[15px] font-medium backdrop-blur-sm cursor-pointer transition-colors"
             >
                 Cek Pesanan
             </button>

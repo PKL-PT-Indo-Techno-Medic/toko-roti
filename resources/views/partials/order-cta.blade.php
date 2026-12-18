@@ -23,7 +23,7 @@
             <button
                 type="button"
                 @click="openStatusModal()"
-                class="min-h-[54px] px-[22px] rounded-[100px] border border-[#fff3e7] text-[#fff3e7] hover:bg-[#fff3e7] hover:text-[#ea3d2c] type-control inline-flex items-center justify-center transition-colors cursor-pointer"
+                class="min-h-[54px] px-[22px] rounded-full bg-white/15 hover:bg-[#fff3e7] text-[#fff3e7] hover:text-[#ea3d2c] backdrop-blur-sm type-control inline-flex items-center justify-center transition-colors cursor-pointer"
             >
                 {{ $bakery['order_cta']['track_label'] ?? 'Cek Status Pesanan' }}
             </button>
