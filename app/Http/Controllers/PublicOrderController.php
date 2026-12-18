@@ -638,6 +638,8 @@ class PublicOrderController extends Controller
                 'bisa_dibuat_po' => (bool) $product->bisa_dibuat_po,
                 'status_ketersediaan' => $product->status_ketersediaan,
                 'bisa_dipesan' => $product->bisa_dipesan,
+                'gambar_url' => $product->gambar_url,
+                'gambar' => $product->gambar_url,
                 'image' => $product->gambar_url,
                 'alt' => $product->nama_produk,
             ])

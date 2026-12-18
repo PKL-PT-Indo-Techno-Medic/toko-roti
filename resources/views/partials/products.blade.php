@@ -186,8 +186,8 @@
                             >
                                 <picture class="w-full h-full flex items-center justify-center">
                                     <img
-                                        :src="product.image"
-                                        :alt="product.alt"
+                                        :src="product.gambar_url || product.gambar || product.image"
+                                        :alt="product.alt || product.nama_produk"
                                         width="284"
                                         height="232"
                                         :loading="idx < 3 ? 'eager' : 'lazy'"

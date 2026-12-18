@@ -62,7 +62,7 @@
                             @click="addToCart(quick, 1)"
                             class="min-h-[44px] p-3 rounded-[12px] bg-white border border-black/10 hover:border-[#f85322] text-left flex items-center gap-3 cursor-pointer transition-colors"
                         >
-                            <img :src="quick.image" :alt="quick.alt" width="40" height="40" loading="lazy" decoding="async" class="w-10 h-10 rounded-lg object-cover shrink-0">
+                            <img :src="quick.gambar_url || quick.gambar || quick.image" :alt="quick.alt || quick.nama_produk" width="40" height="40" loading="lazy" decoding="async" class="w-10 h-10 rounded-lg object-cover shrink-0">
                             <div class="min-w-0">
                                 <p class="text-[13px] font-semibold text-black truncate" x-text="quick.nama_produk"></p>
                                 <p class="text-[12px] text-[#f85322] font-medium" x-text="'+ ' + formatPrice(quick.harga_jual)"></p>

@@ -36,6 +36,8 @@ class ProdukRoti extends Model
         'gambar_updated_at' => 'datetime',
     ];
 
+    protected $appends = ['gambar_url'];
+
     public function kategori()
     {
         return $this->belongsTo(Kategori::class, 'kategori_id')->withTrashed();
@@ -53,9 +55,10 @@ class ProdukRoti extends Model
 
     /**
      * Mengembalikan URL gambar produk terbaik:
-     * 1. Jika Admin sudah upload gambar kustom -> rute CDN /media/produk/{id}?v={timestamp}
-     * 2. Fallback ke aset statis public/images/produk/{id}.jpg jika tersedia
-     * 3. Fallback ke SVG placeholder ringan (inline, 0 request tambahan)
+     * 1. Gambar kustom hasil upload Admin (tabel produk_gambars)
+     * 2. Kolom 'gambar' bawaan database (URL penuh atau path lokal)
+     * 3. Aset statis di public/images/produk/{id}.{ext}
+     * 4. Fallback SVG inline agar tidak pernah broken image (404)
      */
     public function getGambarUrlAttribute(): string
     {
@@ -66,6 +69,24 @@ class ProdukRoti extends Model
             ]);
         }
 
+        $rawGambar = $this->attributes['gambar'] ?? null;
+        if (! empty($rawGambar)) {
+            if (
+                str_starts_with($rawGambar, 'http://')
+                || str_starts_with($rawGambar, 'https://')
+                || str_starts_with($rawGambar, 'data:')
+            ) {
+                return $rawGambar;
+            }
+
+            $cleanPath = ltrim($rawGambar, '/');
+            foreach ([$cleanPath, "storage/{$cleanPath}", "images/{$cleanPath}", "images/produk/{$cleanPath}"] as $candidate) {
+                if (file_exists(public_path($candidate))) {
+                    return asset($candidate);
+                }
+            }
+        }
+
         foreach (['webp', 'jpg', 'jpeg', 'png'] as $ext) {
             $relativePath = "images/produk/{$this->id}.{$ext}";
             if (file_exists(public_path($relativePath))) {
@@ -73,7 +94,12 @@ class ProdukRoti extends Model
             }
         }
 
-        return asset('images/produk/default-roti.svg');
+        return 'data:image/svg+xml;utf8,'.rawurlencode(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">'
+            .'<rect width="400" height="300" fill="#F3F4F6"/>'
+            .'<text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#9CA3AF" font-family="sans-serif" font-size="16">Foto Roti</text>'
+            .'</svg>'
+        );
     }
 
     /**

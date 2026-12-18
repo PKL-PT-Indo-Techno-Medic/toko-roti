@@ -50,10 +50,9 @@
                     </span>
 
                     <picture class="contents">
-                        <source :srcset="webpSrc(selectedProduct.image)" type="image/webp">
                         <img
-                            :src="selectedProduct.image"
-                            :alt="selectedProduct.alt"
+                            :src="selectedProduct?.gambar_url || selectedProduct?.gambar || selectedProduct?.image"
+                            :alt="selectedProduct?.alt || selectedProduct?.nama_produk"
                             width="284"
                             height="220"
                             loading="lazy"

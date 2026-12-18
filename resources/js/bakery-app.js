@@ -12,6 +12,20 @@ const STORAGE_KEYS = {
     ORDERS: 'trmsa_orders_v1',
 };
 
+function normalizeCatalogProduct(p, defaultEstimasiJam) {
+    const resolvedImage = p.gambar_url || p.gambar || p.image || '/images/produk/4.jpg';
+    return {
+        ...p,
+        stok_harian: Math.max(0, Number(p.stok_harian) || 0),
+        harga_jual: Number(p.harga_jual) || 0,
+        estimasi_jam: Number(p.estimasi_jam) || defaultEstimasiJam,
+        bisa_dibuat_po: p.bisa_dibuat_po !== undefined ? Boolean(p.bisa_dibuat_po) : true,
+        gambar_url: resolvedImage,
+        image: resolvedImage,
+        alt: p.alt || p.nama_produk,
+    };
+}
+
 function loadJson(key, fallback) {
     try {
         const raw = window.localStorage.getItem(key);
@@ -168,15 +182,9 @@ export function registerBakeryStore(Alpine) {
 
         init() {
             if (Array.isArray(initialData?.products)) {
-                this.products = initialData.products.map((p) => ({
-                    ...p,
-                    stok_harian: Math.max(0, Number(p.stok_harian) || 0),
-                    harga_jual: Number(p.harga_jual) || 0,
-                    estimasi_jam: Number(p.estimasi_jam) || this.storeSettings.estimasi_default_jam,
-                    bisa_dibuat_po: p.bisa_dibuat_po !== undefined ? Boolean(p.bisa_dibuat_po) : true,
-                    image: p.image || '/images/produk/4.jpg',
-                    alt: p.alt || p.nama_produk,
-                }));
+                this.products = initialData.products.map((p) =>
+                    normalizeCatalogProduct(p, this.storeSettings.estimasi_default_jam)
+                );
             } else {
                 const savedStock = loadJson(STORAGE_KEYS.STOCK, {});
                 this.products = productsData
@@ -186,12 +194,14 @@ export function registerBakeryStore(Alpine) {
                         const stok = Object.prototype.hasOwnProperty.call(savedStock, p.id)
                             ? Number(savedStock[p.id])
                             : Number(p.stok_harian);
+                        const resolvedImage = this.webpSrc(asset.image || '/images/produk/4.jpg');
                         return {
                             ...p,
                             stok_harian: Math.max(0, stok),
                             estimasi_jam: Number(p.estimasi_jam_buat) || this.storeSettings.estimasi_default_jam,
                             bisa_dibuat_po: p.bisa_dibuat_po !== undefined ? Boolean(p.bisa_dibuat_po) : true,
-                            image: this.webpSrc(asset.image || '/images/produk/4.jpg'),
+                            gambar_url: resolvedImage,
+                            image: resolvedImage,
                             alt: asset.alt || p.nama_produk,
                         };
                     });
@@ -202,7 +212,9 @@ export function registerBakeryStore(Alpine) {
             this.cart = Array.isArray(savedCart)
                 ? savedCart
                       .map((item) => {
-                          const prod = this.products.find((p) => p.id === item.id);
+                          const prod = this.products.find(
+                              (p) => Number(p.id) === Number(item.id || item.produk_roti_id)
+                          );
                           if (!prod || !this.isProductAvailable(prod)) return null;
                           const rawQty = Math.max(1, Number(item.qty) || 1);
                           const qty = prod.bisa_dibuat_po
@@ -211,6 +223,7 @@ export function registerBakeryStore(Alpine) {
                           return {
                               id: prod.id,
                               qty,
+                              gambar_url: prod.gambar_url || item.gambar_url || item.gambar || '',
                           };
                       })
                       .filter(Boolean)
@@ -307,7 +320,9 @@ export function registerBakeryStore(Alpine) {
         get cartDetailedItems() {
             return this.cart
                 .map((entry) => {
-                    const product = this.products.find((p) => p.id === entry.id);
+                    const product = this.products.find(
+                        (p) => Number(p.id) === Number(entry.id || entry.produk_roti_id)
+                    );
                     if (!product) return null;
                     return {
                         ...product,
@@ -442,15 +457,9 @@ export function registerBakeryStore(Alpine) {
                     };
                 }
                 if (Array.isArray(data.products)) {
-                    this.products = data.products.map((p) => ({
-                        ...p,
-                        stok_harian: Math.max(0, Number(p.stok_harian) || 0),
-                        harga_jual: Number(p.harga_jual) || 0,
-                        estimasi_jam: Number(p.estimasi_jam) || this.storeSettings.estimasi_default_jam,
-                        bisa_dibuat_po: p.bisa_dibuat_po !== undefined ? Boolean(p.bisa_dibuat_po) : true,
-                        image: p.image || '/images/produk/4.jpg',
-                        alt: p.alt || p.nama_produk,
-                    }));
+                    this.products = data.products.map((p) =>
+                        normalizeCatalogProduct(p, this.storeSettings.estimasi_default_jam)
+                    );
                 }
             } catch {
                 this.catalogError = 'Gagal memuat katalog dari server. Silakan coba lagi.';
@@ -544,10 +553,12 @@ export function registerBakeryStore(Alpine) {
                 this.showToast(`Maksimal pemesanan 100 pcs untuk ${product.nama_produk}.`, 'error');
                 return false;
             }
+            const resolvedGambarUrl = product.gambar_url || product.gambar || product.image || '';
             if (existing) {
                 existing.qty = nextQty;
+                existing.gambar_url = resolvedGambarUrl;
             } else {
-                this.cart.push({ id: product.id, qty: quantity });
+                this.cart.push({ id: product.id, qty: quantity, gambar_url: resolvedGambarUrl });
             }
             saveJson(STORAGE_KEYS.CART, this.cart);
 

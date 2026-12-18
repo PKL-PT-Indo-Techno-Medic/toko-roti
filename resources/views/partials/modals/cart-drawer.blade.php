@@ -63,10 +63,9 @@
                 <template x-for="item in cartDetailedItems" :key="'cart-' + item.id">
                     <div class="rounded-[16px] bg-[#f8f8f8] p-4 flex items-center gap-4 border border-black/5">
                         <picture class="size-[72px] rounded-[12px] bg-white p-1.5 shrink-0 flex items-center justify-center">
-                            <source :srcset="webpSrc(item.image)" type="image/webp">
                             <img
-                                :src="item.image"
-                                :alt="item.alt"
+                                :src="item.gambar_url || item.gambar || item.image"
+                                :alt="item.alt || item.nama_produk"
                                 width="72"
                                 height="72"
                                 loading="lazy"
