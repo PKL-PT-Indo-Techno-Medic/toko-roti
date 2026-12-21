@@ -22,7 +22,11 @@ class ProdukRotiController extends Controller
 
     public function store(ProdukRotiRequest $request, ProductImageService $imageService)
     {
-        $produk = ProdukRoti::create($request->safe()->except('gambar'));
+        $data = $request->safe()->except('gambar');
+        $data['deskripsi_singkat'] = filled($data['deskripsi_singkat'] ?? null) ? trim($data['deskripsi_singkat']) : null;
+        $data['deskripsi_lengkap'] = filled($data['deskripsi_lengkap'] ?? null) ? trim($data['deskripsi_lengkap']) : null;
+
+        $produk = ProdukRoti::create($data);
 
         if ($request->hasFile('gambar')) {
             $imageService->saveOrReplace($produk, $request->file('gambar'));
@@ -33,7 +37,11 @@ class ProdukRotiController extends Controller
 
     public function update(ProdukRotiRequest $request, ProdukRoti $produk, ProductImageService $imageService)
     {
-        $produk->update($request->safe()->except('gambar'));
+        $data = $request->safe()->except('gambar');
+        $data['deskripsi_singkat'] = filled($data['deskripsi_singkat'] ?? null) ? trim($data['deskripsi_singkat']) : null;
+        $data['deskripsi_lengkap'] = filled($data['deskripsi_lengkap'] ?? null) ? trim($data['deskripsi_lengkap']) : null;
+
+        $produk->update($data);
 
         if ($request->hasFile('gambar')) {
             $imageService->saveOrReplace($produk, $request->file('gambar'));

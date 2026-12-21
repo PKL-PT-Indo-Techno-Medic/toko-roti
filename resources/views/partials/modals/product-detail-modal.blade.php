@@ -69,7 +69,7 @@
 
                     <p class="text-[22px] font-semibold text-[#f85322] tabular-nums" x-text="formatPrice(selectedProduct.harga_jual)"></p>
 
-                    <p class="type-body-regular text-[#545454]" x-text="selectedProduct.deskripsi_lengkap || selectedProduct.deskripsi_singkat"></p>
+                    <p class="type-body-regular text-[#545454] whitespace-pre-line" x-text="selectedProduct?.deskripsi_lengkap || selectedProduct?.deskripsi_singkat || 'Dipanggang segar setiap pagi.'"></p>
 
                     <div class="rounded-[12px] bg-[#f8f8f8] p-3.5 text-[14px] text-[#545454] space-y-1">
                         <p><strong class="text-black">Berat bersih:</strong> <span x-text="(selectedProduct.berat_gram || 200) + ' gram'"></span></p>

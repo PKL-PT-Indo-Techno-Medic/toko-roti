@@ -26,6 +26,8 @@ class ProdukRotiRequest extends FormRequest
         return [
             'kategori_id' => ['required', Rule::exists('kategoris', 'id')->whereNull('deleted_at')],
             'nama_produk' => ['required', 'string', 'max:150'],
+            'deskripsi_singkat' => ['nullable', 'string', 'max:255'],
+            'deskripsi_lengkap' => ['nullable', 'string', 'max:2000'],
             'harga_jual' => ['required', 'numeric', 'min:0'],
             'stok_harian' => ['required', 'integer', 'min:0'],
             'is_tersedia' => ['required', 'boolean'],

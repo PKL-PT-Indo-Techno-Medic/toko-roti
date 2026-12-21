@@ -27,6 +27,36 @@
                 <input id="nama_produk" type="text" name="nama_produk" value="{{ old('nama_produk', $editItem->nama_produk ?? '') }}" class="w-full border border-[#DFD2C5] rounded-lg px-3 py-2 text-sm" required>
             </div>
             <div>
+                <label for="deskripsi_singkat" class="block text-sm font-medium text-gray-700 mb-1">
+                    Deskripsi Singkat <span class="text-xs font-normal text-gray-400">(Tampil di kartu katalog)</span>
+                </label>
+                <input id="deskripsi_singkat"
+                    type="text"
+                    name="deskripsi_singkat"
+                    maxlength="255"
+                    value="{{ old('deskripsi_singkat', $editItem->deskripsi_singkat ?? '') }}"
+                    placeholder="Contoh: Roti manis lembut dengan isian cokelat lumer."
+                    class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1659A7]/30 focus:border-[#1659A7]">
+                @error('deskripsi_singkat')
+                    <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="deskripsi_lengkap" class="block text-sm font-medium text-gray-700 mb-1">
+                    Deskripsi Lengkap <span class="text-xs font-normal text-gray-400">(Tampil di detail produk)</span>
+                </label>
+                <textarea id="deskripsi_lengkap"
+                        name="deskripsi_lengkap"
+                        rows="3"
+                        maxlength="2000"
+                        placeholder="Contoh: Dipanggang segar setiap pagi dengan adonan susu lembut dan isian cokelat pekat..."
+                        class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1659A7]/30 focus:border-[#1659A7]">{{ old('deskripsi_lengkap', $editItem->deskripsi_lengkap ?? '') }}</textarea>
+                @error('deskripsi_lengkap')
+                    <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                @enderror
+            </div>
+            <div>
                 <label for="harga_jual" class="block text-sm font-medium mb-1">Harga Jual (Rp)</label>
                 <input id="harga_jual" type="number" min="0" name="harga_jual" value="{{ old('harga_jual', $editItem->harga_jual ?? 0) }}" class="w-full border border-[#DFD2C5] rounded-lg px-3 py-2 text-sm" required>
             </div>
@@ -97,6 +127,10 @@
                         <td class="px-4 py-3">
                             <div class="font-medium">{{ $p->nama_produk }}</div>
                             <div class="text-xs text-gray-500">{{ $p->kategori->nama_kategori ?? '-' }}</div>
+                            <p class="text-xs text-gray-400 mt-0.5 line-clamp-1 max-w-xs"
+                               title="{{ $p->deskripsi_singkat ?? $p->deskripsi_lengkap }}">
+                                {{ \Illuminate\Support\Str::limit($p->deskripsi_singkat ?: $p->deskripsi_lengkap ?: 'Belum ada deskripsi', 65) }}
+                            </p>
                         </td>
                         <td class="px-4 py-3">Rp {{ number_format($p->harga_jual, 0, ',', '.') }}</td>
                         <td class="px-4 py-3">{{ $p->stok_harian }}</td>
