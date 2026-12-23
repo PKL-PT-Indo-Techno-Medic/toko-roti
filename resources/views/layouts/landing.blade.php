@@ -30,10 +30,8 @@
     <meta name="robots" content="index, follow, max-image-preview:large">
     <link rel="canonical" href="{{ $canonicalUrl }}">
 
-    {{-- Verifikasi Google Search Console (diisi lewat env Vercel agar tidak perlu edit kode) --}}
-    @if(config('services.google.site_verification'))
-        <meta name="google-site-verification" content="{{ config('services.google.site_verification') }}">
-    @endif
+    {{-- 1. Verifikasi Google Search Console (otomatis baca env Vercel jika diisi, fallback ke token terpasang) --}}
+    <meta name="google-site-verification" content="{{ config('services.google.site_verification') ?: 'ELiO9hMI1M7B5cORqQwEMeGLgEzbK7Yr3FcNSDVUJ-k' }}" />
 
     {{-- Open Graph (Tampilan kartu pratinjau cantik saat link toko dibagikan ke WhatsApp, Facebook, LinkedIn) --}}
     <meta property="og:type" content="website">
