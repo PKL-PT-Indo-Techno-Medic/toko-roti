@@ -30,8 +30,17 @@
     <meta name="robots" content="index, follow, max-image-preview:large">
     <link rel="canonical" href="{{ $canonicalUrl }}">
 
-    {{-- 1. Verifikasi Google Search Console (otomatis baca env Vercel jika diisi, fallback ke token terpasang) --}}
-    <meta name="google-site-verification" content="{{ config('services.google.site_verification') ?: 'ELiO9hMI1M7B5cORqQwEMeGLgEzbK7Yr3FcNSDVUJ-k' }}" />
+    {{-- 1. Verifikasi Google Search Console (ekstrak token murni jika env Vercel berisi tag HTML lengkap) --}}
+    @php
+        $rawGsc = trim((string) (config('services.google.site_verification') ?: ''));
+        if (preg_match('/content=["\']([^"\']+)["\']/i', $rawGsc, $gscMatch)) {
+            $gscToken = trim($gscMatch[1]);
+        } else {
+            $gscToken = $rawGsc;
+        }
+        $gscToken = $gscToken !== '' ? $gscToken : 'ELiO9hMI1M7B5cORqQwEMeGLgEzbK7Yr3FcNSDVUJ-k';
+    @endphp
+    <meta name="google-site-verification" content="{{ $gscToken }}" />
 
     {{-- Open Graph (Tampilan kartu pratinjau cantik saat link toko dibagikan ke WhatsApp, Facebook, LinkedIn) --}}
     <meta property="og:type" content="website">
