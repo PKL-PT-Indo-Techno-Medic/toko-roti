@@ -4,14 +4,8 @@
 Landing page interaktif dan simulasi pemesanan mandiri pelanggan untuk **Toko Roti Makmur Sejahtera Abadi**, dibangun mengikuti desain Figma dan spesifikasi dokumen SKPL ([docs/SKPL - Toko Roti Makmur Sejahtera Abadi.pdf](docs/SKPL%20-%20Toko%20Roti%20Makmur%20Sejahtera%20Abadi.pdf)).
 
 ---
-title: Toko Roti
-emoji: 🥐
-colorFrom: blue
-colorTo: green
-sdk: docker
-app_port: 7860
-pinned: false
-link: https://toko-roti-liart.vercel.app/
+Toko Roti
+https://toko-roti-liart.vercel.app/
 ---
 
 ## Stack Frontend
