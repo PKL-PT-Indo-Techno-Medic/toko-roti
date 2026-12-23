@@ -2,6 +2,7 @@
     id="promo"
     class="scroll-mt-[76px] bg-white px-5 md:px-10 xl:px-[100px] py-[56px] md:py-[72px] overflow-hidden"
 >
+    <h2 class="sr-only">Promo Hari Ini</h2>
     <div class="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-3 gap-[24px] items-stretch">
         <template x-for="promo in promosi" :key="promo.id">
             <article

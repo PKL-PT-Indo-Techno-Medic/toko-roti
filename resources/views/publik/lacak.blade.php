@@ -33,6 +33,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="tracker-config" content="{{ json_encode($trackerConfig, JSON_THROW_ON_ERROR) }}">
+    <meta name="robots" content="noindex, nofollow, noarchive">
     <title>Lacak &amp; Pembayaran {{ $transaksi->nomor_invoice }} - Toko Roti MSA</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

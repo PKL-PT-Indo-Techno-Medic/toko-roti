@@ -3,6 +3,7 @@
     class="scroll-mt-[76px] bg-[#f8fd97] px-5 md:px-10 xl:px-[100px] py-[48px] md:py-[64px] relative overflow-hidden"
 >
     <div class="max-w-[1240px] mx-auto">
+        <h2 class="sr-only">Keunggulan Kami</h2>
         <!-- Desktop Pinned 3-Stage View (hidden on mobile <768px & reduced-motion stacked view) -->
         <div x-show="isDesktopPinned" class="hidden md:flex items-center gap-[28px] lg:gap-[64px]">
             <!-- Left 420x420 Showcase Card with Dark Caption Overlay -->
@@ -77,7 +78,7 @@
                             class="col-start-1 row-start-1 flex flex-col gap-[14px] lg:gap-[18px] transition-all duration-300"
                             :class="activeChefStage === idx ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-3 pointer-events-none'"
                         >
-                            <h2 class="text-[32px] lg:text-[48px] leading-[1.18] font-semibold tracking-[-1px] lg:tracking-[-1.3px] text-black" x-text="item.judul"></h2>
+                            <h3 class="text-[32px] lg:text-[48px] leading-[1.18] font-semibold tracking-[-1px] lg:tracking-[-1.3px] text-black" x-text="item.judul"></h3>
 
                             <p class="text-[15px] lg:text-[16px] leading-[22px] lg:leading-[24px] tracking-[-0.2px] text-black max-w-[756px]" x-text="item.deskripsi"></p>
 

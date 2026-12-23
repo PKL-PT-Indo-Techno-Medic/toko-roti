@@ -17,6 +17,7 @@ use App\Http\Controllers\Operasional\WhatsappLogController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicOrderController;
 use App\Http\Controllers\Admin\PesananController;
+use App\Http\Controllers\SitemapController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -47,6 +48,7 @@ Route::post('/lacak/{kode_tracking}/batalkan', [PublicOrderController::class, 'b
 Route::post('/webhook/whatsapp', [WebhookWhatsAppController::class, 'receive']);
 Route::get('/media/produk/{produk}', [MediaProdukController::class, 'show'])
     ->name('media.produk');
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 
 
 Route::middleware(['auth', 'active', 'nocache'])->group(function () {

@@ -47,9 +47,10 @@
         <picture class="w-full h-full block">
             <img
                 src="/images/produk/11.jpg"
-                alt="Tumpukan croissant mentega keemasan panggang segar Toko Roti Makmur Sejahtera Abadi"
+                alt="Aneka Roti Segar Panggang Harian {{ $namaToko ?? 'Toko Roti Makmur Sejahtera Abadi' }}"
                 width="960"
                 height="699"
+                loading="eager"
                 fetchpriority="high"
                 decoding="sync"
                 class="w-full h-full object-contain [mask-image:radial-gradient(ellipse_96%_94%_at_50%_50%,black_85%,transparent_100%)]"
@@ -85,9 +86,10 @@
             <picture class="w-full h-full block">
                 <img
                     src="/images/produk/11.jpg"
-                    alt="Croissant panggang segar Toko Roti Makmur Sejahtera Abadi"
+                    alt="Aneka Roti Segar Panggang Harian {{ $namaToko ?? 'Toko Roti Makmur Sejahtera Abadi' }}"
                     width="960"
                     height="699"
+                    loading="eager"
                     fetchpriority="high"
                     decoding="sync"
                     class="w-full h-full object-contain [mask-image:radial-gradient(ellipse_96%_94%_at_50%_50%,black_85%,transparent_100%)]"

@@ -187,11 +187,10 @@
                                 <picture class="w-full h-full flex items-center justify-center">
                                     <img
                                         :src="product.gambar_url || product.gambar || product.image"
-                                        :alt="product.alt || product.nama_produk"
-                                        width="284"
-                                        height="232"
-                                        :loading="idx < 3 ? 'eager' : 'lazy'"
-                                        :fetchpriority="idx < 3 ? 'high' : 'auto'"
+                                        :alt="product.nama_produk + ' - ' + (product.kategori_nama && product.kategori_nama !== '-' ? product.kategori_nama : 'Roti') + ' ' + @js($namaToko ?? 'Toko Roti Makmur Sejahtera Abadi')"
+                                        width="400"
+                                        height="300"
+                                        loading="lazy"
                                         decoding="async"
                                         class="w-full h-full object-cover rounded-xl transition-transform duration-300 group-hover:scale-105"
                                     >
@@ -222,12 +221,14 @@
 
                         <!-- Card Text Details -->
                         <div class="text-center flex flex-col gap-[3px] px-2">
-                            <button
-                                type="button"
-                                @click="openProductDetail(product)"
-                                class="type-card-heading text-black hover:text-[#f85322] transition-colors cursor-pointer"
-                                x-text="product.nama_produk"
-                            ></button>
+                            <h3 class="m-0">
+                                <button
+                                    type="button"
+                                    @click="openProductDetail(product)"
+                                    class="type-card-heading text-black hover:text-[#f85322] transition-colors cursor-pointer"
+                                    x-text="product.nama_produk"
+                                ></button>
+                            </h3>
                             <p class="type-body-regular text-[#545454] line-clamp-2" x-text="product.deskripsi_singkat"></p>
                         </div>
                     </article>

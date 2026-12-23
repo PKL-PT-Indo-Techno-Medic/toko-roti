@@ -1,7 +1,5 @@
 @extends('layouts.landing')
 
-@section('title', 'Toko Roti Makmur Sejahtera Abadi — Roti & Pastry Panggang Segar')
-
 @section('content')
 @if(session('restored_cart_items'))
 <script>

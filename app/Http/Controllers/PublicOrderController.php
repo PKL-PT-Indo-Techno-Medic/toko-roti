@@ -40,6 +40,8 @@ class PublicOrderController extends Controller
     {
         $bakery = $this->readBakeryStaticData();
         $catalog = $this->buildCatalogPayload();
+        $toko = PengaturanToko::allCached();
+        $namaToko = $toko['nama_toko'] ?? 'Toko Roti Makmur Sejahtera Abadi';
 
         $recentInvoiceCodes = Transaksi::query()
             ->latest('id')
@@ -50,6 +52,7 @@ class PublicOrderController extends Controller
 
         return view('welcome', [
             'bakery' => $bakery,
+            'namaToko' => $namaToko,
             'categories' => $catalog['categories'],
             'products' => $catalog['products'],
             'initialData' => [
@@ -605,50 +608,57 @@ class PublicOrderController extends Controller
      */
     private function buildCatalogPayload(): array
     {
-        $dbCategories = Kategori::query()
-            ->orderBy('id')
-            ->get(['id', 'nama_kategori'])
-            ->map(fn (Kategori $cat) => [
-                'id' => $cat->id,
-                'nama_kategori' => $cat->nama_kategori,
-            ])
-            ->all();
+        $cachedCatalog = Cache::remember('katalog_publik_v1', 60, function () {
+            $dbCategories = Kategori::query()
+                ->orderBy('id')
+                ->get(['id', 'nama_kategori'])
+                ->map(fn (Kategori $cat) => [
+                    'id' => $cat->id,
+                    'nama_kategori' => $cat->nama_kategori,
+                ])
+                ->all();
 
-        $categories = array_merge([
-            ['id' => 'all', 'nama_kategori' => 'Semua Menu'],
-        ], $dbCategories);
+            $categories = array_merge([
+                ['id' => 'all', 'nama_kategori' => 'Semua Menu'],
+            ], $dbCategories);
 
-        $products = ProdukRoti::query()
-            ->with('kategori')
-            ->orderBy('id')
-            ->get()
-            ->map(fn (ProdukRoti $product) => [
-                'id' => $product->id,
-                'kategori_id' => $product->kategori_id,
-                'kategori_nama' => $product->kategori?->nama_kategori ?? '-',
-                'nama_produk' => $product->nama_produk,
-                'deskripsi_singkat' => $product->deskripsi_singkat ?: Str::limit($product->deskripsi_lengkap ?? '', 90) ?: 'Roti segar dipanggang setiap hari.',
-                'deskripsi_lengkap' => $product->deskripsi_lengkap ?: $product->deskripsi_singkat ?: 'Dipanggang segar setiap pagi menggunakan bahan pilihan berkualitas.',
-                'harga_jual' => (float) $product->harga_jual,
-                'stok_harian' => (int) $product->stok_harian,
-                'is_tersedia' => (bool) $product->is_tersedia,
-                'is_featured' => (bool) $product->is_featured,
-                'estimasi_jam_buat' => $product->estimasi_jam_buat,
-                'estimasi_jam' => $product->estimasi_efektif_jam,
-                'bisa_dibuat_po' => (bool) $product->bisa_dibuat_po,
-                'status_ketersediaan' => $product->status_ketersediaan,
-                'bisa_dipesan' => $product->bisa_dipesan,
-                'gambar_url' => $product->gambar_url,
-                'gambar' => $product->gambar_url,
-                'image' => $product->gambar_url,
-                'alt' => $product->nama_produk,
-            ])
-            ->values()
-            ->all();
+            $products = ProdukRoti::query()
+                ->with('kategori')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (ProdukRoti $product) => [
+                    'id' => $product->id,
+                    'kategori_id' => $product->kategori_id,
+                    'kategori_nama' => $product->kategori?->nama_kategori ?? '-',
+                    'nama_produk' => $product->nama_produk,
+                    'deskripsi_singkat' => $product->deskripsi_singkat ?: Str::limit($product->deskripsi_lengkap ?? '', 90) ?: 'Roti segar dipanggang setiap hari.',
+                    'deskripsi_lengkap' => $product->deskripsi_lengkap ?: $product->deskripsi_singkat ?: 'Dipanggang segar setiap pagi menggunakan bahan pilihan berkualitas.',
+                    'harga_jual' => (float) $product->harga_jual,
+                    'stok_harian' => (int) $product->stok_harian,
+                    'is_tersedia' => (bool) $product->is_tersedia,
+                    'is_featured' => (bool) $product->is_featured,
+                    'estimasi_jam_buat' => $product->estimasi_jam_buat,
+                    'estimasi_jam' => $product->estimasi_efektif_jam,
+                    'bisa_dibuat_po' => (bool) $product->bisa_dibuat_po,
+                    'status_ketersediaan' => $product->status_ketersediaan,
+                    'bisa_dipesan' => $product->bisa_dipesan,
+                    'gambar_url' => $product->gambar_url,
+                    'gambar' => $product->gambar_url,
+                    'image' => $product->gambar_url,
+                    'alt' => $product->nama_produk,
+                ])
+                ->values()
+                ->all();
+
+            return [
+                'categories' => $categories,
+                'products' => $products,
+            ];
+        });
 
         return [
-            'categories' => $categories,
-            'products' => $products,
+            'categories' => $cachedCatalog['categories'],
+            'products' => $cachedCatalog['products'],
             'storeSettings' => [
                 'jam_buka' => (string) PengaturanToko::getValue('jam_buka_toko', '07:00'),
                 'jam_tutup' => (string) PengaturanToko::getValue('jam_tutup_toko', '21:00'),

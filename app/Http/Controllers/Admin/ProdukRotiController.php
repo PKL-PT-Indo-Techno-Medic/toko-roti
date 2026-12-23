@@ -8,6 +8,7 @@ use App\Models\Kategori;
 use App\Models\ProdukRoti;
 use App\Services\ProductImageService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class ProdukRotiController extends Controller
 {
@@ -32,6 +33,9 @@ class ProdukRotiController extends Controller
             $imageService->saveOrReplace($produk, $request->file('gambar'));
         }
 
+        Cache::forget('katalog_publik_v1');
+        Cache::forget('seo_sitemap_xml');
+
         return redirect()->route('admin.produk.index')->with('success', 'Produk roti berhasil ditambahkan.');
     }
 
@@ -47,12 +51,18 @@ class ProdukRotiController extends Controller
             $imageService->saveOrReplace($produk, $request->file('gambar'));
         }
 
+        Cache::forget('katalog_publik_v1');
+        Cache::forget('seo_sitemap_xml');
+
         return redirect()->route('admin.produk.index')->with('success', 'Produk roti berhasil diperbarui.');
     }
 
     public function destroy(ProdukRoti $produk)
     {
         $produk->delete(); // Soft delete (REQ-2.4)
+
+        Cache::forget('katalog_publik_v1');
+        Cache::forget('seo_sitemap_xml');
 
         return redirect()->route('admin.produk.index')->with('success', 'Produk berhasil dihapus (soft delete).');
     }
@@ -69,12 +79,18 @@ class ProdukRotiController extends Controller
 
         $imageService->saveOrReplace($produk, $request->file('gambar'));
 
+        Cache::forget('katalog_publik_v1');
+        Cache::forget('seo_sitemap_xml');
+
         return back()->with('success', "Gambar untuk {$produk->nama_produk} berhasil diunggah & dioptimalkan.");
     }
 
     public function destroyGambar(ProdukRoti $produk, ProductImageService $imageService)
     {
         $imageService->delete($produk);
+
+        Cache::forget('katalog_publik_v1');
+        Cache::forget('seo_sitemap_xml');
 
         return back()->with('success', "Gambar kustom {$produk->nama_produk} berhasil dihapus.");
     }
